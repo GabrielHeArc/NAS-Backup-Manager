@@ -21,6 +21,18 @@ def remove_folder(name_folder):
                 f.write(i)
         f.truncate()
 
+def read_folder_list():
+    with open("config.txt", "r") as f:
+        d = f.readlines()
+
+        lists_folder = []
+
+        for i in d:
+            lists_folder.append(i)
+    
+    return lists_folder
+
+            
 
 # if __name__ == '__main__':
     
