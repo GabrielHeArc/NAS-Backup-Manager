@@ -7,8 +7,9 @@ class Component(LabelFrame):
         self.name_folder = name_folder
         self.parent = parent
 
-        Label(self.parent, text=self.name_folder).grid(row=2, column=0, ipadx=100)
-        Button(self, text="Retirer").grid(row=2, column=1, ipadx=50)
+        frame = Frame(self.parent)
+        Label(frame, text=self.name_folder).grid(row=0, column=0, ipadx=100)
+        Button(frame, text="Retirer").grid(row=2, column=1, ipadx=50)
         #read_folder_list()
 
     def remove_folder(self):

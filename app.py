@@ -1,6 +1,7 @@
 # from gui import root
 
 def add_folder(name_folder):
+    print(name_folder)
     # add folder in file
     # with open("config.txt", "a+") as f:
     #     f.write(name_folder)
