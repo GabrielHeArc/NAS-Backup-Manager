@@ -1,6 +1,7 @@
 # from gui import root
+from tkinter import *
 
-def add_folder(name_folder):
+def add_folder(name_folder):    
     print(name_folder)
     # add folder in file
     # with open("config.txt", "a+") as f:
@@ -11,7 +12,7 @@ def add_folder(name_folder):
             print("OK")
             f.write(name_folder)
         else:
-            print("already in")
+            print("already in")    
 
 def remove_folder(name_folder):
     with open("config.txt", "r+") as f:

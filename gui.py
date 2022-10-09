@@ -1,36 +1,59 @@
-from cgitb import text
-from tkinter import END, Button, Entry, Frame, Label, Listbox, Text, Tk
-from turtle import bgcolor
-from app import add_folder, read_folder_list, remove_folder
+from tkinter import *
+
+from app import read_folder_list
 from component import Component
 
-root = Tk()
-root.title("Backup Manager")  # We will make the title of our app
-root.geometry("700x700")  # Geometry of the window
 
-label = Label(root, text="Nom du dossier à ajouter")
-label.grid(row=0, column=0)
+class GUI:
+    def __init__(self, master) -> None:
+        print("init")
+        self.master = master
+        label = Label(master, text="Nom du dossier à ajouter")
+        label.grid(row=0, column=0)
 
-add_folder_text = Text(root, bg="white", height=1, width=12)
-add_folder_text.grid(row=0, column=1, padx=30, pady=12)
+        add_folder_text = Text(master, bg="white", height=1, width=12)
+        add_folder_text.grid(row=0, column=1, padx=30, pady=12)
 
-add_folder_button = Button(root, text="Ajouter", command=lambda: add_folder(add_folder_text.get("1.0", END)))
-add_folder_button.grid(row=0, column=2)
+        add_folder_button = Button(master, text="Ajouter", command=lambda: self.add_folder(
+            add_folder_text.get("1.0", END)))
+        add_folder_button.grid(row=0, column=2)
 
-# ---------------------------
+        self.add_components()
 
-frame = Frame(root, background="red")
-frame.grid(row=1, column=0, columnspan=5)
+    def add_folder(self, name_folder):    
+        with open("config.txt", "r+") as f:
+            d = f.readlines()
+            if name_folder not in d:                
+                f.write(name_folder)
+            else:
+                print("already in")
 
 
-# frame2 = Frame(frame1, bg="red", width=500, height=400)
-# frame2.grid(row=1, column=1)
+    def read_folder_list(self):
+        with open("config.txt", "r") as f:
+            d = f.readlines()
+            lists_folder = []
+            for i in d:
+                lists_folder.append(i)
+        return lists_folder
 
-list_folders = read_folder_list()
-x = 1
-for i in list_folders:
-    c = Component(frame, i, x)
-    c.grid(row=x, column=0)
-    x+=1
+    def add_components(self):
+        for widget in self.master.winfo_children():
+            widget.destroy()
+        list_folder = self.read_folder_list()        
+        x = 1
+        for name_folder in list_folder:
+            Component(self.master, name_folder, x)
+            x += 1
 
-root.mainloop()
+
+def main():
+    root = Tk()
+    root.title("Backup Manager")  # We will make the title of our app
+    root.geometry("700x700")  # Geometry of the window
+    GUI(root)
+    root.mainloop()
+
+
+if __name__ == '__main__':
+    main()
