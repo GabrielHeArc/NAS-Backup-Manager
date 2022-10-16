@@ -43,16 +43,17 @@ def get_folders():
 
 @app.route("/generate", methods=['POST'])
 def generate():
-    data = request.form.getlist('folder')
-    script = script()
-    return render_template('gen_script.html', script=script)
+    folders = request.form.getlist('folder')
+    scri = script(folders)
+    return render_template('gen_script.html', script=scri)
 
 
 def script(folders):
     script = ""
     
     for folder in folders:
-        script += "cp -r "
+        script += f"cp -r ~/../../mnt/HD/HD_a2/{folder} cheminVersDisqueDur/date && \\\n"
+        script += f"echo >> cheminVersDisqueDur/backup_history.txt"
 
     return script
 
