@@ -1,3 +1,4 @@
+import datetime
 from flask import Flask, render_template, redirect, url_for, request
 
 app = Flask(__name__)
@@ -50,11 +51,15 @@ def generate():
 
 def script(folders):
     script = ""
-    
+    date = datetime.datetime.now().date()
+    print(folders)
+    script += f"mkdir /mnt/USB/USB1_c1/{date};"
     for folder in folders:
-        script += f"cp -r ~/../../mnt/HD/HD_a2/{folder} cheminVersDisqueDur/date && \\\n"
-        script += f"echo >> cheminVersDisqueDur/backup_history.txt"
+        script += f"echo \"START {folder[:-2]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\";"
+        script += f"cp -r \"/mnt/HD/HD_a2/{folder[:-2]}\" \"/mnt/USB/USB1_c1/{date}\" && "
+        script += f"echo \"END {folder[:-2]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\""
 
+    script += " &"
     return script
 
 # from app import app
