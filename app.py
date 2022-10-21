@@ -31,16 +31,16 @@ def add():
             f.write(new_folder)
             f.write("\n")
         else:
-            print("already in")    
+            print("already in")
     return redirect(url_for('main_page'))
 
-def get_folders():    
+def get_folders():
     with open("config.txt", "r") as f:
         d = f.readlines()
         lists_folder = []
         for i in d:
             lists_folder.append(i)
-    return lists_folder 
+    return lists_folder
 
 @app.route("/generate", methods=['POST'])
 def generate():
@@ -53,13 +53,13 @@ def script(folders):
     script = ""
     date = datetime.datetime.now().date()
     print(folders)
-    script += f"mkdir /mnt/USB/USB1_c1/{date};"
+    script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
     for folder in folders:
-        script += f"echo \"START {folder[:-2]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\";"
+        script += f"echo \"START {folder[:-2]} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
         script += f"cp -r \"/mnt/HD/HD_a2/{folder[:-2]}\" \"/mnt/USB/USB1_c1/{date}\" && "
-        script += f"echo \"END {folder[:-2]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\""
+        script += f"echo \"END {folder[:-2]} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
 
-    script += " &"
+    script += f"echo \"END OF SCRIPT\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
     return script
 
 # from app import app
