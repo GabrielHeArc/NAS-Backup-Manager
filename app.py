@@ -1,6 +1,6 @@
 import datetime
 from flask import Flask, render_template, redirect, url_for, request
-
+import paramiko
 app = Flask(__name__)
 
 @app.route("/")
@@ -46,6 +46,8 @@ def get_folders():
 def generate():
     folders = request.form.getlist('folder')
     scri = script(folders)
+    with open('script.sh', "w") as f:
+        f.write(scri)
     return render_template('gen_script.html', script=scri)
 
 
@@ -59,13 +61,21 @@ def script(folders):
         script += f"cp -r \"/mnt/HD/HD_a2/{folder[:-2]}\" \"/mnt/USB/USB1_c1/{date}\" && "
         script += f"echo \"END {folder[:-2]} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
 
-    script += f"echo \"END OF SCRIPT\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
+    script += f"echo \"END OF SCRIPT\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" &"
+
     return script
 
-# from app import app
-# from livereload import Server
+@app.route("/sent", methods=['POST'])
+def send():
+        server = "192.168.0.51"
+        ssh = paramiko.SSHClient()
+        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.connect(server, username="sshd", password="FD5tvxQH2RquZjR")
 
-# if __name__ == '__main__':
-#     server = Server(app.wsgi_app)
-#     server.serve()
-#     print("TEST")
+        with open("script.sh", "r") as f:
+            script = f.read()
+        ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(script)
+        stdout=ssh_stdout.readlines()
+        ssh.close()
+        print(stdout)
+        return redirect(url_for('main_page'))

@@ -2,3 +2,5 @@
 .venv-popOS
 .env
 __pycache__
+script.sh
+test.sh
