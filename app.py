@@ -2,15 +2,16 @@ import datetime
 from flask import Flask, render_template, redirect, url_for, request
 import paramiko
 import app
+import os
 app = Flask(__name__)
 
 @app.route("/")
 def main_page():
-    return render_template('index.html', folders=get_folders())
+    app_title = os.environ.get("APP_TITLE")
+    return render_template('index.html', folders=get_folders(), app_title=app_title)
 
 @app.route("/<name_folder>/remove", methods=['GET'])
 def remove(name_folder):
-    # print(name_folder)
     with open("config.txt", "r+") as f:
         d = f.readlines()
         f.seek(0)
@@ -20,15 +21,13 @@ def remove(name_folder):
         f.truncate()
     return redirect(url_for('main_page'))
 
-@app.route("/add", methods=['GET'])
-def add():
+@app.route("/add_folder", methods=['GET'])
+def add_folder():
     # TODO: fix bug: can add duplicata
     new_folder = request.args.get('new_folder')
     with open("config.txt", "r+") as f:
         d = f.readlines()
-        # print(d)
         if new_folder not in d:
-            # print("OK")
             f.write(new_folder)
             f.write("\n")
         else:
@@ -45,32 +44,37 @@ def get_folders():
 
 @app.route("/generate", methods=['POST'])
 def generate():
+    app_title = os.environ.get("APP_TITLE")
     folders = request.form.getlist('folder')
-    cron_data = parse_date_and_time(request.form.getlist('date_and_time'))
+    cron_data, date_string = parse_date_and_time(request.form.getlist('date_and_time'))
+
+    cron_notation = convert_cron_notation(date_string)
 
     scri = script(folders)
     with open('script.sh', "w") as f:
         f.write(scri)
-    return render_template('gen_script.html', script=scri, cron_data=cron_data)
+    return render_template('gen_script.html',  app_title=app_title, script=scri, cron_data=cron_data, cron_notation=cron_notation)
+
+def convert_cron_notation(date_format):
+    date = date_format.split(" ")[0]
+    time = date_format.split(" ")[1]
+
+    month = date.split("-")[1]
+    day = date.split("-")[2]
+    hour = time.split(":")[0]
+    minute = time.split(":")[1]
+
+    return f"{minute} {hour} {day} {month} *"
 
 def parse_date_and_time(date_and_time):
-    # print(date_and_time[0])
     date = date_and_time[0]
     time = date_and_time[1]
     # print(time)
 
-    cron_data = {
-        "year": date.split("-")[0],
-        "month": date.split("-")[1],
-        "day": date.split("-")[2],
-        "hour": time.split(":")[0],
-        "minute": time.split(":")[1]
-    }
-    # year, month, day = date.split("-")
-    # hour, minute = time.split(":")
-    # return year, month, day, hour, minute
-
-    return cron_data
+    full_date = date + " " + time
+    date_format_input = datetime.datetime.strptime(full_date, "%Y-%m-%d %H:%M")
+    date_format_output = datetime.datetime.strftime(date_format_input, "%d of %b %Y at %H:%M")
+    return date_format_output, full_date
 
 def script(folders):
     script = ""

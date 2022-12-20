@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="stylesheet" href="https://unpkg.com/flowbite@1.5.5/dist/flowbite.min.css" />
+
+        <title>Application Backup-NAS</title>
+    </head>
+    <body>
+        <header class="text-5xl text-center m-10">
+            {% block header %}
+            {% endblock %}
+        </header>
+        <main class="container mx-auto">
+            {% block content %}
+            {% endblock %}
+        </main>
+    </body>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/flowbite@1.5.5/dist/flowbite.js"></script>
+</html>
