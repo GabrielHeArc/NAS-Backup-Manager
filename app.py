@@ -90,19 +90,32 @@ def script(folders):
 
     return script
 
-@app.route("/sent", methods=['POST'])
-def send():
-        server = "192.168.0.51"
+@app.route("/send_script", methods=['POST'])
+def run_script():
+        ip_server = os.environ.get("IP_NAS")
         ssh = paramiko.SSHClient()
         ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        ssh.connect(server, username="sshd", password="FD5tvxQH2RquZjR")
+        ssh.connect(ip_server, username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
 
         with open("script.sh", "r") as f:
             script = f.read()
         ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(script)
         stdout=ssh_stdout.readlines()
         ssh.close()
+        return redirect(url_for('main_page'))
+
+
+@app.route("/send_cron_job", methods=['POST'])
+def send_cron_job():
+        ip_raspberry = os.environ.get("IP_RASPBERRY")
+        ssh = paramiko.SSHClient()
+        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.connect(ip_raspberry, username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+
+        ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command("crontab -e")
+        stdout=ssh_stdout.readlines()
         print(stdout)
+        ssh.close()
         return redirect(url_for('main_page'))
 
 
