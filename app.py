@@ -1,8 +1,12 @@
 import datetime
 from flask import Flask, render_template, redirect, url_for, request
-import paramiko
+from paramiko import SSHClient, AutoAddPolicy
+from scp import SCPClient
 import app
 import os
+
+from tools import get_folders, convert_cron_notation, parse_date_and_time, script
+
 app = Flask(__name__)
 
 @app.route("/")
@@ -34,18 +38,16 @@ def add_folder():
             print("already in")
     return redirect(url_for('main_page'))
 
-def get_folders():
-    with open("config.txt", "r") as f:
-        d = f.readlines()
-        lists_folder = []
-        for i in d:
-            lists_folder.append(i)
-    return lists_folder
-
 @app.route("/generate", methods=['POST'])
 def generate():
     app_title = os.environ.get("APP_TITLE")
     folders = request.form.getlist('folder')
+
+    with SSHClient() as ssh:
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
+
     cron_data, date_string = parse_date_and_time(request.form.getlist('date_and_time'))
 
     cron_notation = convert_cron_notation(date_string)
@@ -55,47 +57,12 @@ def generate():
         f.write(scri)
     return render_template('gen_script.html',  app_title=app_title, script=scri, cron_data=cron_data, cron_notation=cron_notation)
 
-def convert_cron_notation(date_format):
-    date = date_format.split(" ")[0]
-    time = date_format.split(" ")[1]
-
-    month = date.split("-")[1]
-    day = date.split("-")[2]
-    hour = time.split(":")[0]
-    minute = time.split(":")[1]
-
-    return f"{minute} {hour} {day} {month} *"
-
-def parse_date_and_time(date_and_time):
-    date = date_and_time[0]
-    time = date_and_time[1]
-    # print(time)
-
-    full_date = date + " " + time
-    date_format_input = datetime.datetime.strptime(full_date, "%Y-%m-%d %H:%M")
-    date_format_output = datetime.datetime.strftime(date_format_input, "%d of %b %Y at %H:%M")
-    return date_format_output, full_date
-
-def script(folders):
-    script = ""
-    date = datetime.datetime.now().date()
-    # print(folders)
-    script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
-    for folder in folders:
-        script += f"echo \"START {folder[:-2]} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-        script += f"cp -r \"/mnt/HD/HD_a2/{folder[:-2]}\" \"/mnt/USB/USB1_c1/{date}\" && "
-        script += f"echo \"END {folder[:-2]} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-
-    script += f"echo \"END OF SCRIPT\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" &"
-
-    return script
 
 @app.route("/send_script", methods=['POST'])
 def run_script():
-        ip_server = os.environ.get("IP_NAS")
-        ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        ssh.connect(ip_server, username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+        ssh = SSHClient()
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
 
         with open("script.sh", "r") as f:
             script = f.read()
@@ -104,21 +71,36 @@ def run_script():
         ssh.close()
         return redirect(url_for('main_page'))
 
-
 @app.route("/send_cron_job", methods=['POST'])
 def send_cron_job():
-        ip_raspberry = os.environ.get("IP_RASPBERRY")
-        ssh = paramiko.SSHClient()
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        ssh.connect(ip_raspberry, username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh = SSHClient()
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        _, ssh_stdout, _ = ssh.exec_command("crontab -l")
+        stdout = ssh_stdout.readlines()
+        cron_notation = request.form.get('cron_notation')
+        stdout[-1] = F"{cron_notation} sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
 
-        ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command("crontab -e")
-        stdout=ssh_stdout.readlines()
-        print(stdout)
+        with open("cronjobtesting", "w") as f:
+            for line in stdout:
+                f.write(line)
+
+        #TODO Change name
+        with SCPClient(ssh.get_transport()) as scp:
+            scp.put("cronjobtesting", "~/cronjobtesting")
+            scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
+
+        _, ssh_stdout, _ = ssh.exec_command(f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
+        #TODO Change name
+        _, ssh_stdout, _ = ssh.exec_command("dos2unix -n cronjobtesting cronjobtestingCL2")
+        #TODO Change name
+        _, ssh_stdout, error = ssh.exec_command("crontab < ~/cronjobtestingCL2")
+
+        _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
+
+
         ssh.close()
         return redirect(url_for('main_page'))
-
-
 
 if __name__ == '__main__':
     app.run()
