@@ -11,8 +11,7 @@ app = Flask(__name__)
 
 @app.route("/")
 def main_page():
-    app_title = os.environ.get("APP_TITLE")
-    return render_template('index.html', folders=get_folders(), app_title=app_title)
+    return render_template('index.html', folders=get_folders(), app_title=os.environ.get("APP_TITLE"))
 
 @app.route("/<name_folder>/remove", methods=['GET'])
 def remove(name_folder):
@@ -81,22 +80,22 @@ def send_cron_job():
         cron_notation = request.form.get('cron_notation')
         stdout[-1] = F"{cron_notation} sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
 
-        with open("cronjobtesting", "w") as f:
+        with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
             for line in stdout:
                 f.write(line)
 
-        #TODO Change name
+
         with SCPClient(ssh.get_transport()) as scp:
-            scp.put("cronjobtesting", "~/cronjobtesting")
+            scp.put(os.environ.get("NAME_FILE_CRONJOB"), f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
             scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
 
         _, ssh_stdout, _ = ssh.exec_command(f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
-        #TODO Change name
-        _, ssh_stdout, _ = ssh.exec_command("dos2unix -n cronjobtesting cronjobtestingCL2")
-        #TODO Change name
-        _, ssh_stdout, error = ssh.exec_command("crontab < ~/cronjobtestingCL2")
 
-        _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
+        _, ssh_stdout, _ = ssh.exec_command(f"dos2unix -n ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+
+        _, ssh_stdout, error = ssh.exec_command(f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+
+        # _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
 
 
         ssh.close()
