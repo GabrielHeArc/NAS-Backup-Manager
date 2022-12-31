@@ -62,9 +62,12 @@ def generate():
 
 @app.route("/send_script", methods=['POST'])
 def run_script():
+    try:
         ssh = SSHClient()
         ssh.set_missing_host_key_policy(AutoAddPolicy())
         ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+    except:
+        print("Exception: can't connect to nas")
 
         with open("script.sh", "r") as f:
             script = f.read()
