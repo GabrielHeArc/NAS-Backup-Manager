@@ -42,10 +42,13 @@ def generate():
     app_title = os.environ.get("APP_TITLE")
     folders = request.form.getlist('folder')
 
-    with SSHClient() as ssh:
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
+    try:
+        with SSHClient() as ssh:
+            ssh.set_missing_host_key_policy(AutoAddPolicy())
+            ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+            ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
+    except:
+        print("Exception: can't connect to raspberry pi")
 
     cron_data, date_string = parse_date_and_time(request.form.getlist('date_and_time'))
 
@@ -102,4 +105,4 @@ def send_cron_job():
         return redirect(url_for('main_page'))
 
 if __name__ == '__main__':
-    app.run()
+    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"))
