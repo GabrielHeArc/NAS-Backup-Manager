@@ -90,26 +90,26 @@ def send_cron_job():
     except:
         raise Exception("Can't connect to raspberry pi to send cronjob")
 
-        with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
-            for line in stdout:
-                f.write(line)
+    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
+        for line in stdout:
+            f.write(line)
 
 
-        with SCPClient(ssh.get_transport()) as scp:
-            scp.put(os.environ.get("NAME_FILE_CRONJOB"), f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
-            scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
+    with SCPClient(ssh.get_transport()) as scp:
+        scp.put(os.environ.get("NAME_FILE_CRONJOB"), f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
+        scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
 
-        _, ssh_stdout, _ = ssh.exec_command(f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
+    _, ssh_stdout, _ = ssh.exec_command(f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
 
-        _, ssh_stdout, _ = ssh.exec_command(f"dos2unix -n ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    _, ssh_stdout, _ = ssh.exec_command(f"dos2unix -n ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
 
-        _, ssh_stdout, error = ssh.exec_command(f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    _, ssh_stdout, error = ssh.exec_command(f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
 
-        # _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
+    # _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
 
 
-        ssh.close()
-        return redirect(url_for('main_page'))
+    ssh.close()
+    return redirect(url_for('main_page'))
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"))
