@@ -113,4 +113,4 @@ def send_cron_job():
     return redirect(url_for('main_page'))
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"))
+    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=True)

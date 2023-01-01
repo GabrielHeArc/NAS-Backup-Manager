@@ -1,57 +1,72 @@
 {% extends "layout.html" %}
 
 {% block header %}
-    <h1>{{ app_title }} </h1>
+<h1>{{ app_title }} </h1>
 {% endblock %}
 
 
 {% block content %}
-    <div class="grid grid-cols-4 gap-4">
+<div class="grid sm:grid-cols-4 gap-4 grid-cols-1">
 
-        <div>
-            <form method="GET" action="{{ url_for('add_folder') }}">
-                <div class="mb-6 border p-5 grid gap-4">
-                    <label for="new_folder" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Nouveau dossier à sauvegarder</label>
-                    <input autofocus type="text" name="new_folder" id="new_folder" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"/>
-                    <input type="submit" value="Ajouter" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"/>
-                </div>
-            </form>
-        </div>
-
-        <div class="col-span-2 border-red-800">
-            <form method="POST" action="{{ url_for('generate') }}">
-                {% for key in folders %}
-                    <div class="flex items-center pl-4 rounded border border-gray-200 my-2 w-auto">
-                        <div class="grid grid-cols-4 py-2">
-                            <input type="checkbox" value="{{ key }}" name="folder" id="{{ key }}" class="inline-block align-middle w-4 h-4 text-center text-blue-600 bg-gray-100 rounded border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
-                            <label for="{{ key }}" class="w-48 ml-2 text-mdm font-medium text-gray-900 dark:text-gray-300">{{ key }}</label>
-                            <a href="{{ url_for('remove', name_folder=key) }}">
-                                <button type="button" class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
-                                    Remove
-                                </button>
-                            </a>
-                        </div>
-                    </div>
-                {% endfor %}
-        </div>
-        <div>
-            <h2 class="text-xl font-bold">Cron job</h2>
-            <div>
-                <label for="date">Date</label>
-                <div class="relative">
-                    <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
-                      <svg aria-hidden="true" class="w-5 h-5 text-gray-500 dark:text-gray-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"></path></svg>
-                    </div>
-                    <input type="date" name="date_and_time" id="date" value="2023-02-01" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
-                  </div>
+    <div class="bg-red-600">
+        <form method="GET" action="{{ url_for('add_folder') }}">
+            <div class="mb-6 border p-5 grid gap-4 w-full">
+                <label for="new_folder" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Nouveau
+                    dossier à sauvegarder</label>
+                <input autofocus type="text" name="new_folder" id="new_folder"
+                    class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" />
+                <input type="submit" value="Ajouter"
+                    class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800" />
             </div>
-            <div>
-                <label for="time">Heures et minutes</label>
-                <input type="time" name="date_and_time" value="04:00" id="time" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="Select date">
-            </div>
-        </div>
-
-        <input type="submit" value="Submit" class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"/>
-            </form>
+        </form>
     </div>
+
+    <div class="col-span-2 border-red-800">
+        <form method="POST" action="{{ url_for('generate') }}">
+            {% for key in folders %}
+            <div class="flex items-center px-4 rounded border border-gray-200 my-2 w-auto">
+                <div class="grid grid-cols-4 py-2">
+                    <input type="checkbox" value="{{ key }}" name="folder" id="{{ key }}"
+                        class="inline-block align-middle w-4 h-4 text-center text-blue-600 bg-gray-100 rounded border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                    <label for="{{ key }}" class="w-48 ml-2 text-mdm font-medium text-gray-900 dark:text-gray-300">{{
+                        key }}</label>
+                    <a href="{{ url_for('remove', name_folder=key) }}">
+                        <button type="button"
+                            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
+                            Remove
+                        </button>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+    </div>
+    <div class="w-full">
+        <h2 class="text-xl font-bold">Cron job</h2>
+        <div>
+            <label for="date">Date</label>
+            <div class="relative">
+                <div class="flex absolute inset-y-0 left-0 items-center pl-3 pointer-events-none">
+                    <svg aria-hidden="true" class="w-5 h-5 text-gray-500 dark:text-gray-400" fill="currentColor"
+                        viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                        <path fill-rule="evenodd"
+                            d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z"
+                            clip-rule="evenodd"></path>
+                    </svg>
+                </div>
+                <input type="date" name="date_and_time" id="date" value="2023-02-01"
+                    class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+            </div>
+        </div>
+        <div>
+            <label for="time">Heures et minutes</label>
+            <input type="time" name="date_and_time" value="04:00" id="time"
+                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
+                placeholder="Select date">
+        </div>
+    </div>
+
+    <input type="submit" value="Submit"
+        class="block text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800" />
+    </form>
+</div>
 {% endblock %}
