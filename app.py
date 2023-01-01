@@ -69,12 +69,12 @@ def run_script():
     except:
         raise Exception("Can't connect to NAS")
 
-        with open("script.sh", "r") as f:
-            script = f.read()
-        ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(script)
-        stdout=ssh_stdout.readlines()
-        ssh.close()
-        return redirect(url_for('main_page'))
+    with open("script.sh", "r") as f:
+        script = f.read()
+    ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(script)
+    stdout=ssh_stdout.readlines()
+    ssh.close()
+    return redirect(url_for('main_page'))
 
 @app.route("/send_cron_job", methods=['POST'])
 def send_cron_job():
