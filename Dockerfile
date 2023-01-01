@@ -4,7 +4,7 @@ COPY . /app
 RUN apt-get update && \
     apt-get install -y build-essential && \
     apt-get install -y curl
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh && \
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -y && \
     source $HOME/.cargo/env && \
     export PATH="$HOME/.cargo/bin:$PATH" && \
     rustup update
