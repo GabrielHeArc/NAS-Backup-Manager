@@ -1,13 +1,14 @@
-import datetime
 from flask import Flask, render_template, redirect, url_for, request
 from paramiko import SSHClient, AutoAddPolicy
 from scp import SCPClient
 import app
 import os
+from dotenv import load_dotenv, find_dotenv
 
 from tools import get_folders, convert_cron_notation, parse_date_and_time, script
 
 app = Flask(__name__)
+load_dotenv(find_dotenv())
 
 @app.route("/")
 def main_page():
