@@ -48,7 +48,7 @@ def generate():
             ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
             ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
     except:
-        print("Exception: can't connect to raspberry pi")
+        raise Exception("Can't connect to raspberry pi")
 
     cron_data, date_string = parse_date_and_time(request.form.getlist('date_and_time'))
 
@@ -67,7 +67,7 @@ def run_script():
         ssh.set_missing_host_key_policy(AutoAddPolicy())
         ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
     except:
-        print("Exception: can't connect to nas")
+        raise Exception("Can't connect to NAS")
 
         with open("script.sh", "r") as f:
             script = f.read()
@@ -88,7 +88,7 @@ def send_cron_job():
         cron_notation = request.form.get('cron_notation')
         stdout[-1] = F"{cron_notation} sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
     except:
-        print("Exception: can't connect to raspberry pi")
+        raise Exception("Can't connect to raspberry pi to send cronjob")
 
         with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
             for line in stdout:
