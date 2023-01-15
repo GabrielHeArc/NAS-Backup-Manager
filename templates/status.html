@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+
+{% block header %}
+<h1>{{ app_title }} </h1>
+{% endblock %}
+
+
+{% block content %}
+<div class="grid sm:grid-cols-3 gap-4 grid-cols-3">
+    {% for key, start in status_list.items() %}
+            <div class="flex items-center px-4 rounded border border-gray-200 my-2 w-auto">
+                <div class="grid grid-cols-3 py-2">
+                    <div>
+                        {{ key }}
+                    </div>
+                    <div>
+                        {{ start[0] }}
+                    </div>
+                    <div>
+                        {{ start[1] }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+</div>
+{% endblock %}

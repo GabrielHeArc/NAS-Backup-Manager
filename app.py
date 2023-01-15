@@ -58,7 +58,7 @@ def generate():
     scri = script(folders)
     with open('script.sh', "w") as f:
         f.write(scri)
-    return render_template('gen_script.html',  app_title=app_title, script=scri, cron_data=cron_data, cron_notation=cron_notation)
+    return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=scri, cron_data=cron_data, cron_notation=cron_notation)
 
 
 @app.route("/send_script", methods=['POST'])
@@ -111,6 +111,44 @@ def send_cron_job():
 
     ssh.close()
     return redirect(url_for('main_page'))
+
+@app.route("/status", methods=['GET'])
+def status():
+    try:
+        ssh = SSHClient()
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+    except:
+        raise Exception("Can't connect to NAS")
+
+    ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(f"cat /mnt/USB/USB1_c1/2023-01-15/backup_history.txt") #TODO Make date variable
+    stdout=ssh_stdout.readlines()
+    # print(stdout) #TODO Remove
+    ssh.close()
+
+    with open("script.sh", "r") as f:
+        script = f.read()
+
+    status_list = {}
+    with open("config.txt", "r+") as f:
+        for line in f:
+            if line[:-2] in script:
+                # print(line.strip())
+                status_list[line.strip()] = tuple(["1", "2"])
+    for i in status_list:
+        print(i)
+
+
+
+
+    with open(os.environ.get('NAME_FILE_STATUS'), "w") as f:
+        for line in stdout:
+            f.write(line)
+
+
+
+
+    return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=True)

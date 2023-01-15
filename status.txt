@@ -1,0 +1,5 @@
+START Livres Photos at 10:51
+END Livres Photos at 10:59
+START Drone at 10:51
+END Drone at 10:59
+END OF SCRIPT
