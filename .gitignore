@@ -5,3 +5,4 @@ __pycache__
 script.sh
 test.sh
 crontab-temp
+status.txt

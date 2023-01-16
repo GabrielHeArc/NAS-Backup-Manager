@@ -6,21 +6,21 @@
 
 
 {% block content %}
-<div class="grid sm:grid-cols-3 gap-4 grid-cols-3">
-    {% for key, start in status_list.items() %}
-            <div class="flex items-center px-4 rounded border border-gray-200 my-2 w-auto">
-                <div class="grid grid-cols-3 py-2">
-                    <div>
-                        {{ key }}
-                    </div>
-                    <div>
-                        {{ start[0] }}
-                    </div>
-                    <div>
-                        {{ start[1] }}
-                    </div>
-                </div>
-            </div>
+<div class="grid sm:grid-cols-1">
+    <table class="table-auto" >
+        <tr>
+            <th>Key</th>
+            <th>Start</th>
+            <th>End</th>
+        </tr>
+    {% for key, time in status_list.items() %}
+
+            <tr>
+                <td>{{ key }}</td>
+                <td>{{ time[0] }}</td>
+                <td>{{ time[1] }}</td>
+            </tr>
             {% endfor %}
+        </table>
 </div>
 {% endblock %}

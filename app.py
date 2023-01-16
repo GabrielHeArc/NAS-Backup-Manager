@@ -129,23 +129,45 @@ def status():
     with open("script.sh", "r") as f:
         script = f.read()
 
+    # status_list content are folder names in the current script and they will be checked for displaying status
     status_list = {}
     with open("config.txt", "r+") as f:
         for line in f:
             if line[:-2] in script:
                 # print(line.strip())
-                status_list[line.strip()] = tuple(["1", "2"])
-    for i in status_list:
-        print(i)
-
-
-
+                status_list[line.strip()] = tuple(["", ""])
+    # for i in status_list:
+    #     print(i)
 
     with open(os.environ.get('NAME_FILE_STATUS'), "w") as f:
         for line in stdout:
             f.write(line)
 
 
+    # Read file add check if word "START" or "END" is in line
+    # a = 0
+    global start_time
+    global end_time
+    with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
+        start_time = ""
+        end_time = ""
+        for line in f:
+            if "END" in line:
+                for i in status_list.keys():
+                    if i in line.strip():
+                        end_time = line.split(" ")[3]
+                        status_list[i] = tuple([start_time.strip(), end_time.strip()])
+            if "START" in line:
+                for i in status_list.keys():
+                    if i in line.strip():
+                        start_time = line.split(" ")[3]
+                        status_list[i] = tuple([start_time.strip(), end_time.strip()])
+                        print(end_time.strip())
+
+    # print(status_list)
+
+    # with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
+        # for line in f:
 
 
     return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list)
