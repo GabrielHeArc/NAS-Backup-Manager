@@ -135,7 +135,7 @@ def status():
         for line in f:
             if line[:-2] in script:
                 # print(line.strip())
-                status_list[line.strip()] = tuple(["", ""])
+                status_list[line.strip()] = list()
     # for i in status_list:
     #     print(i)
 
@@ -145,31 +145,14 @@ def status():
 
 
     # Read file add check if word "START" or "END" is in line
-    # a = 0
-    global start_time
-    global end_time
     with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
-        start_time = ""
-        end_time = ""
         for line in f:
-            if "END" in line:
-                for i in status_list.keys():
-                    if i in line.strip():
-                        end_time = line.split(" ")[3]
-                        status_list[i] = tuple([start_time.strip(), end_time.strip()])
             if "START" in line:
-                for i in status_list.keys():
-                    if i in line.strip():
-                        start_time = line.split(" ")[3]
-                        status_list[i] = tuple([start_time.strip(), end_time.strip()])
-                        print(end_time.strip())
+                status_list[line.split(" ")[1]].insert(0, line.split(" ")[3])
 
-    # print(status_list)
-
-    # with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
-        # for line in f:
-
-
+            if "END" in line:
+                status_list[line.split(" ")[1]].insert(1, line.split(" ")[3])
+                
     return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list)
 
 if __name__ == '__main__':

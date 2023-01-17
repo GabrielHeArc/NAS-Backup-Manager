@@ -39,6 +39,6 @@ def script(folders):
         script += f"cp -r \"/mnt/HD/HD_a2/{folder[:-2]}\" \"/mnt/USB/USB1_c1/{date}\" && "
         script += f"echo \"END {folder[:-2]} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
 
-    script += f"echo \"END OF SCRIPT\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" &"
+    script += f"echo \"BACKUP COMPLETED\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" &"
 
     return script
