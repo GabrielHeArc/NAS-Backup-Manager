@@ -1,3 +1,4 @@
+import datetime
 from flask import Flask, render_template, redirect, url_for, request
 from paramiko import SSHClient, AutoAddPolicy
 from scp import SCPClient
@@ -108,9 +109,8 @@ def send_cron_job():
 
     # _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
 
-
     ssh.close()
-    return redirect(url_for('main_page'))
+    return redirect(url_for('status'))
 
 @app.route("/status", methods=['GET'])
 def status():
@@ -121,7 +121,8 @@ def status():
     except:
         raise Exception("Can't connect to NAS")
 
-    ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(f"cat /mnt/USB/USB1_c1/2023-01-15/backup_history.txt") #TODO Make date variable
+    today_date = datetime.datetime.now().strftime("%Y-%m-%d")
+    ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt")
     stdout=ssh_stdout.readlines()
     # print(stdout) #TODO Remove
     ssh.close()
@@ -143,7 +144,7 @@ def status():
         for line in stdout:
             f.write(line)
 
-
+    status_complete="BACKUP IN PROGRESS"
     # Read file add check if word "START" or "END" is in line
     with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
         for line in f:
@@ -152,8 +153,11 @@ def status():
 
             if "END" in line:
                 status_list[line.split(" ")[1]].insert(1, line.split(" ")[3])
-                
-    return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list)
+
+            if "BACKUP COMPLETE" in line:
+                status_complete = "BACKUP COMPLETE"
+
+    return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list, status_complete=status_complete)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=True)
