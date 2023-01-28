@@ -29,7 +29,6 @@ def remove(name_folder):
 
 @app.route("/add_folder", methods=['GET'])
 def add_folder():
-    # TODO: fix bug: can add duplicata
     new_folder = request.args.get('new_folder')
     with open("config.txt", "r+") as f:
         d = f.readlines()
@@ -42,7 +41,6 @@ def add_folder():
 
 @app.route("/generate", methods=['POST'])
 def generate():
-    app_title = os.environ.get("APP_TITLE")
     folders = request.form.getlist('folder')
 
     try:
@@ -54,7 +52,6 @@ def generate():
         raise Exception("Can't connect to raspberry pi")
 
     cron_data, date_string = parse_date_and_time(request.form.getlist('date_and_time'))
-
     cron_notation = convert_cron_notation(date_string)
 
     scri = script(folders)
@@ -82,9 +79,7 @@ def run_script():
     requests.get(url).json() # this sends the message
     ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(script)
     stdout=ssh_stdout.readlines()
-    print(stdout)
     ssh.close()
-
     return redirect(url_for('main_page'))
 
 @app.route("/send_cron_job", methods=['POST'])
@@ -105,19 +100,13 @@ def send_cron_job():
         for line in stdout:
             f.write(line)
 
-
     with SCPClient(ssh.get_transport()) as scp:
         scp.put(os.environ.get("NAME_FILE_CRONJOB"), f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
         scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
 
     _, ssh_stdout, _ = ssh.exec_command(f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
-
     _, ssh_stdout, _ = ssh.exec_command(f"dos2unix -n ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
-
     _, ssh_stdout, error = ssh.exec_command(f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
-
-    # _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
-
     ssh.close()
 
     message = "Cron job send to Raspberry pi"
