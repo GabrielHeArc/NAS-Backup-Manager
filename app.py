@@ -5,8 +5,9 @@ from scp import SCPClient
 import app
 import os
 from dotenv import load_dotenv, find_dotenv
+import requests
 
-from tools import get_folders, convert_cron_notation, parse_date_and_time, script
+from tools import get_folders, convert_cron_notation, parse_date_and_time, script, send_script_for_telegram_notification
 
 app = Flask(__name__)
 load_dotenv(find_dotenv())
@@ -59,6 +60,8 @@ def generate():
     scri = script(folders)
     with open('script.sh', "w") as f:
         f.write(scri)
+
+    send_script_for_telegram_notification()
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=scri, cron_data=cron_data, cron_notation=cron_notation)
 
 
@@ -73,9 +76,15 @@ def run_script():
 
     with open("script.sh", "r") as f:
         script = f.read()
+    message = "Script sent to NAS for execution"
+
+    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
+    requests.get(url).json() # this sends the message
     ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(script)
     stdout=ssh_stdout.readlines()
+    print(stdout)
     ssh.close()
+
     return redirect(url_for('main_page'))
 
 @app.route("/send_cron_job", methods=['POST'])
@@ -110,6 +119,11 @@ def send_cron_job():
     # _, ssh_stdout, error = ssh.exec_command('echo "\n" | cronitor discover')
 
     ssh.close()
+
+    message = "Cron job send to Raspberry pi"
+    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
+    requests.get(url).json() # this sends the message
+
     return redirect(url_for('status'))
 
 @app.route("/status", methods=['GET'])
@@ -124,7 +138,6 @@ def status():
     today_date = datetime.datetime.now().strftime("%Y-%m-%d")
     ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt")
     stdout=ssh_stdout.readlines()
-    # print(stdout) #TODO Remove
     ssh.close()
 
     with open("script.sh", "r") as f:
@@ -135,10 +148,7 @@ def status():
     with open("config.txt", "r+") as f:
         for line in f:
             if line[:-2] in script:
-                # print(line.strip())
                 status_list[line.strip()] = list()
-    # for i in status_list:
-    #     print(i)
 
     with open(os.environ.get('NAME_FILE_STATUS'), "w") as f:
         for line in stdout:

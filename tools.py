@@ -1,4 +1,8 @@
 import datetime
+import os
+from urllib import request
+from paramiko import SSHClient, AutoAddPolicy
+from scp import SCPClient
 
 def get_folders():
     with open("config.txt", "r") as f:
@@ -32,13 +36,32 @@ def parse_date_and_time(date_and_time):
 def script(folders):
     script = ""
     date = datetime.datetime.now().date()
-    # print(folders)
+
     script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
     for folder in folders:
         script += f"echo \"START {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
+        script += f"./telegram.sh {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'START backup for folder {folder.strip()}' && "
         script += f"cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{date}\" && "
         script += f"echo \"END {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
+        script += f"./telegram.sh {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'END backup for folder {folder.strip()}' && "
 
-    script += f"echo \"BACKUP COMPLETED\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" &"
+
+    script += f"echo \"BACKUP COMPLETED\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
+    script += f"./telegram.sh {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'BACKUP COMPLETED' & "
 
     return script
+
+
+def send_script_for_telegram_notification():
+    try:
+        ssh = SSHClient()
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+
+        with SCPClient(ssh.get_transport()) as scp:
+            scp.put(os.environ.get("TELEGRAM_SCRIPT"), f"~/{os.environ.get('TELEGRAM_SCRIPT')}")
+
+        ssh.exec_command(f"chmod a+x {os.environ.get('TELEGRAM_SCRIPT')}")
+
+    except Exception as e:
+        print(e)
