@@ -149,7 +149,7 @@ def status():
     status_list = {}
     with open("config.txt", "r+") as f:
         for line in f:
-            if line[:-2] in script:
+            if line[:-1] in script:
                 status_list[line.strip()] = list()
 
     with open(os.environ.get('NAME_FILE_STATUS'), "w") as f:
