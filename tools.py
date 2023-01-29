@@ -64,4 +64,4 @@ def send_script_for_telegram_notification():
         ssh.exec_command(f"chmod a+x {os.environ.get('TELEGRAM_SCRIPT')}")
 
     except Exception as e:
-        print(e)
+        raise e
