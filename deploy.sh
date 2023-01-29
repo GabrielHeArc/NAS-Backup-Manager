@@ -4,7 +4,6 @@ git checkout . &&
 git checkout main &&
 git pull &&
 source .venv/bin/activate &&
-ls && 
 pip install -r requirements.txt &&
 sudo systemctl restart nginx &&
 sudo systemctl restart nginx.service &&
