@@ -26,7 +26,6 @@ def convert_cron_notation(date_format):
 def parse_date_and_time(date_and_time):
     date = date_and_time[0]
     time = date_and_time[1]
-    # print(time)
 
     full_date = date + " " + time
     date_format_input = datetime.datetime.strptime(full_date, "%Y-%m-%d %H:%M")
@@ -65,3 +64,34 @@ def send_script_for_telegram_notification():
 
     except Exception as e:
         raise e
+
+def get_free_space_on_disk():
+    try:
+        ssh = SSHClient()
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+        stdin, stdout, stderr = ssh.exec_command("df /mnt/USB/USB1_c1")
+        free_space = stdout.readlines()[1].split(" ")[-5]
+        return free_space
+    except Exception as e:
+        raise e
+
+def get_disk_usage_for_folder_list(folder_list):
+    try:
+        ssh = SSHClient()
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+
+        disk_usage_dict = {}
+        for folder in folder_list:
+            stdin, stdout, stderr = ssh.exec_command(f"du -s /mnt/HD/HD_a2/{folder.strip()}")
+            disk_usage = stdout.readline()
+            disk_usage_dict[folder.strip()] = disk_usage.split("\t")[0]
+    except Exception as e:
+        raise e
+
+    size = 0
+    for _, value in disk_usage_dict.items():
+        size += int(value)
+
+    return size

@@ -7,7 +7,7 @@ import os
 from dotenv import load_dotenv, find_dotenv
 import requests
 
-from tools import get_folders, convert_cron_notation, parse_date_and_time, script, send_script_for_telegram_notification
+from tools import get_folders, convert_cron_notation, parse_date_and_time, script, send_script_for_telegram_notification, get_free_space_on_disk, get_disk_usage_for_folder_list
 
 app = Flask(__name__)
 load_dotenv(find_dotenv())
@@ -59,6 +59,19 @@ def generate():
         f.write(scri)
 
     send_script_for_telegram_notification()
+    free_space = get_free_space_on_disk()
+    disk_usage = get_disk_usage_for_folder_list(folders)
+    free_space = int(free_space)
+    disk_usage = int(disk_usage)
+    try:
+        if free_space >= disk_usage:
+            pass
+        else:
+            raise Exception("Not enough space on disk")
+    except:
+        return render_template('memory_error.html')
+
+
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=scri, cron_data=cron_data, cron_notation=cron_notation)
 
 
@@ -159,4 +172,4 @@ def status():
     return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list, status_complete=status_complete)
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=True)
+    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=False)
