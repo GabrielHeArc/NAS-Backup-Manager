@@ -97,7 +97,6 @@ def run_script():
 
 @app.route("/send_cron_job", methods=['POST'])
 def send_cron_job():
-
     try:
         ssh = SSHClient()
         ssh.set_missing_host_key_policy(AutoAddPolicy())
@@ -105,7 +104,7 @@ def send_cron_job():
         _, ssh_stdout, _ = ssh.exec_command("crontab -l")
         stdout = ssh_stdout.readlines()
         cron_notation = request.form.get('cron_notation')
-        stdout[-1] = F"{cron_notation} sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
+        stdout[-1] = F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} && sleep 240 && sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
     except:
         raise Exception("Can't connect to raspberry pi to send cronjob")
 
@@ -170,6 +169,19 @@ def status():
                 status_complete = "BACKUP COMPLETE"
 
     return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list, status_complete=status_complete)
+
+@app.route("/start_nas", methods=['GET'])
+def start_nas():
+    try:
+        with SSHClient() as ssh:
+            ssh.set_missing_host_key_policy(AutoAddPolicy())
+            ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+            ssh.exec_command(f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
+    except:
+        raise Exception("Can't connect to raspberry pi")
+
+    return redirect(url_for('main_page'))
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=False)
