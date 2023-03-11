@@ -16,17 +16,6 @@ load_dotenv(find_dotenv())
 def main_page():
     return render_template('index.html', folders=get_folders(), app_title=os.environ.get("APP_TITLE"))
 
-@app.route("/<name_folder>/remove", methods=['GET'])
-def remove(name_folder):
-    with open("config.txt", "r+") as f:
-        d = f.readlines()
-        f.seek(0)
-        for i in d:
-            if i != name_folder:
-                f.write(i)
-        f.truncate()
-    return redirect(url_for('main_page'))
-
 @app.route("/add_folder", methods=['GET'])
 def add_folder():
     new_folder = request.args.get('new_folder')
@@ -37,6 +26,17 @@ def add_folder():
             f.write("\n")
         else:
             print("already in")
+    return redirect(url_for('main_page'))
+
+@app.route("/<name_folder>/remove", methods=['GET'])
+def remove(name_folder):
+    with open("config.txt", "r+") as f:
+        d = f.readlines()
+        f.seek(0)
+        for i in d:
+            if i != name_folder:
+                f.write(i)
+        f.truncate()
     return redirect(url_for('main_page'))
 
 @app.route("/generate", methods=['POST'])
@@ -73,7 +73,6 @@ def generate():
 
 
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=scri, cron_data=cron_data, cron_notation=cron_notation)
-
 
 @app.route("/send_script", methods=['POST'])
 def run_script():
