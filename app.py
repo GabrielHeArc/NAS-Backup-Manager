@@ -1,5 +1,5 @@
 import datetime
-from flask import Flask, render_template, redirect, url_for, request
+from flask import Flask, Response, render_template, redirect, url_for, request
 from paramiko import SSHClient, AutoAddPolicy
 from scp import SCPClient
 import app
@@ -104,7 +104,7 @@ def send_cron_job():
         _, ssh_stdout, _ = ssh.exec_command("crontab -l")
         stdout = ssh_stdout.readlines()
         cron_notation = request.form.get('cron_notation')
-        stdout[-1] = F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} && sleep 240 && sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
+        stdout[-1] = F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} && sleep 300 && curl -sSf {os.environ.get('IP_RASPBERRY')}/send_telegram_script && sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
     except:
         raise Exception("Can't connect to raspberry pi to send cronjob")
 
@@ -181,6 +181,21 @@ def start_nas():
         raise Exception("Can't connect to raspberry pi")
 
     return redirect(url_for('main_page'))
+
+@app.route("/send_telegram_script", methods=['GET'])
+def send_telegram_script():
+    try:
+        ssh = SSHClient()
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
+        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+
+        with SCPClient(ssh.get_transport()) as scp:
+            scp.put(os.environ.get("TELEGRAM_SCRIPT"), f"~/{os.environ.get('TELEGRAM_SCRIPT')}")
+        ssh.exec_command(f"chmod a+x {os.environ.get('TELEGRAM_SCRIPT')}")
+    except Exception as e:
+        return Response(status=500)
+
+    return Response(status=200)
 
 
 if __name__ == '__main__':

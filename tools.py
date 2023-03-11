@@ -39,14 +39,15 @@ def script(folders):
     script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
     for folder in folders:
         script += f"echo \"START {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-        script += f"./telegram.sh {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'START backup for folder {folder.strip()}' && "
+        script += f"./{os.environ.get('TELEGRAM_SCRIPT')} {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'START backup for folder {folder.strip()}' && "
         script += f"cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{date}\" && "
         script += f"echo \"END {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-        script += f"./telegram.sh {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'END backup for folder {folder.strip()}' && "
+        script += f"./{os.environ.get('TELEGRAM_SCRIPT')} {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'END backup for folder {folder.strip()}' && "
 
 
     script += f"echo \"BACKUP COMPLETED\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-    script += f"./telegram.sh {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'BACKUP COMPLETED' & "
+    script += f"./{os.environ.get('TELEGRAM_SCRIPT')} {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'BACKUP COMPLETED' || "
+    script += f"echo \"Error\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
 
     return script
 
