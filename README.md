@@ -28,11 +28,12 @@ This is a web app that allows you to backup your files to a remote server. It is
 | Function | URL | Result | Details |
 |----------|-----|--------| ------- |
 | `main_page()`| **/** */ | index page | Display page with box to add folder to list, list of folder with checkbox to choose folder for backup, buttons to remove folder, date picker for choose date and time and a submit button |
-| `add_folder()` | **/add_folder** | add a folder to the backup list | - |
-| `remove_folder()` | **/remove_folder** | remove a folder from the backup list | - |
+| `add_folder()` | **/add** | add a folder to the backup list | - |
+| `remove_folder()` | **/remove** | remove a folder from the backup list | - |
 | `generate()` | **/generate** | generate the backup script | - Create a folder in Raspberry to host temporary files, parse date and time for cron notation and full notation, send script telegram to NAS, get free space on backup disk, get usage of disk for folder to backup |
 | `run_script()` | **/send_script** | send the backup script to the NAS and run it | Send backup script to the NAS and run it, send a Telegram notification |
 | `send_cron_job()` | **/send_cron_job** | send the cron job to the NAS | Create text for cron file, Send cron job to the NAS cron file : convert the temp file generated, etc. |
 | `status()` | **/status** | get the status of the backup | - |
 | `start_nas` | **/start_nas** | start the NAS | - |
 | `send_telegram_script()` | **/send_telegram_script** | send the telegram script to the NAS | - |
+| `send_telegram_message()` | **/send_telegram_message** | send a telegram message to the user | Take the message as parameter |
