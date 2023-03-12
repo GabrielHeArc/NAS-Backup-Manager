@@ -1,10 +1,14 @@
 import datetime
 import os
-from urllib import request
+from flask import Response
 from paramiko import SSHClient, AutoAddPolicy
 import requests
 from scp import SCPClient
 from configparser import ConfigParser
+import urllib.parse
+
+from CustomException import ErrorInCommandOutput
+
 
 def load_config():
     config = ConfigParser()
@@ -22,14 +26,35 @@ def format_telegram_message(message):
     message = message.replace("\n", "%0A")
     return message
 
+
+def ssh_connection(ip, username, password):
+    ssh = SSHClient()
+    ssh.set_missing_host_key_policy(AutoAddPolicy()) # TODO change to RejectPolicy, but need to create endpoint to send key to NAS before
+    ssh.connect(ip, username=username, password=password)
+
+    return ssh
+
+
+def ssh_command(ssh, command):
+    _, ssh_stdout, ssh_stderr = ssh.exec_command(command)
+    stdout = ssh_stdout.readlines()
+    stderr = ssh_stderr.read().decode('utf-8')
+    if stderr != "":
+        raise ErrorInCommandOutput(stderr)
+    return stdout
+
 def send_message(message):
     """
     Summary : Send message to telegram
     :param message: message to send
 
     """
-    response = requests.get(f"http://192.168.0.235:5000/send_telegram_message?message={format_telegram_message(message)}")  # this sends the message
-    print(response.status_code)
+    url = f"http://{os.environ.get('TEMPORARY_HOST_FOR_TESTING')}/send_telegram_message"
+    params = {"message": message}
+    encoded_params = urllib.parse.urlencode(params)
+    encoded_url = url + '?' + encoded_params
+    response = requests.get(encoded_url)  # this sends the message
+
     # ternary operator in return if true return 1 else return 0
     return True if response.status_code == 200 else False
 
@@ -76,8 +101,28 @@ def parse_date_and_time(date_and_time):
         date_format_input, "%d of %b %Y at %H:%M")
     return date_format_output, full_date
 
+def create_curl_string(message):
+    url = f"http://{os.environ.get('TEMPORARY_HOST_FOR_TESTING')}/send_telegram_message"
+    params = {"message": message}
+    encoded_params = urllib.parse.urlencode(params)
+    encoded_url = url + '?' + encoded_params
+    return encoded_url
+
+
+def generate_cronjob(cron_notation, message_1, message_2, sleep_1, sleep_2):
+    cronjob = ""
+    cronjob += F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} "
+    cronjob += F"&& curl -sSf {create_curl_string(message_1)} "
+    cronjob += F"&& sleep {sleep_1} "
+    cronjob += F"&& curl -sSf {create_curl_string(message_2)} "
+    cronjob += F"&& sleep {sleep_2}"
+    cronjob += F"\n"
+    return cronjob
+    # stdout[-1] = F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} && curl -sSf 192.168.0.235:5000/send_telegram_message?message=\"Test de message\" && sleep 300 && curl -sSf {os.environ.get('IP_RASPBERRY')}/send_telegram_script && sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
+
 
 def generate_script(folders):
+    # TODO REFACTOR THIS FUNCTION
     """
     Summary : Create script to execute on NAS
     :param folders: list of folders to backup

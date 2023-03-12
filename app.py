@@ -2,12 +2,14 @@ import datetime
 from flask import Flask, Response, render_template, redirect, url_for, request
 from paramiko import SSHClient, AutoAddPolicy, SSHException
 from scp import SCPClient
+from CustomException import ErrorInCommandOutput
 import app
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
 
-from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message
+
+from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command
 
 app = Flask(__name__)
 load_dotenv(find_dotenv())
@@ -79,10 +81,7 @@ def remove():
     return redirect(url_for('main_page'), code=302)
 
 
-# TO REFACTOR _____________________________________________________________________________________________________________________________
-
-
-@app.route("/generate", methods=['POST'])
+@app.route("/generate", methods=['POST'])  # TODO REFACTOR
 def generate():
     """
     Summary : Generate script for backup and send it to NAS for execution
@@ -101,10 +100,10 @@ def generate():
     with open('script.sh', "w") as f:
         f.write(script)
 
-    free_space = get_free_space_on_disk()
-    disk_usage = get_disk_usage_for_folder_list(folders)
-    free_space = int(free_space)
-    disk_usage = int(disk_usage)
+    free_space = get_free_space_on_disk()  # TODO REFACTOR
+    disk_usage = get_disk_usage_for_folder_list(folders)  # TODO REFACTOR
+    free_space = int(free_space)  # TODO REFACTOR
+    disk_usage = int(disk_usage)  # TODO REFACTOR
     try:
         if free_space >= disk_usage:
             pass
@@ -116,7 +115,7 @@ def generate():
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation)
 
 
-@app.route("/send_script", methods=['POST'])
+@app.route("/send_script", methods=['POST']) # TODO REFACTOR AND TO REMOVE
 def run_script():
     """
     Summary : Send script to NAS for direct execution
@@ -126,22 +125,17 @@ def run_script():
 
     """
     try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy()) # TODO change to RejectPolicy, but need to create endpoint to send key to NAS before
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get(
-            "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
+            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
         if not send_message(messages['script_sent_to_nas']):
             return Response("Can't send message to Telegram", status=500)
 
         with open("script.sh", "r") as f:
             script = f.read()
-        _, _, ssh_stderr = ssh.exec_command(script)
-        error = ssh_stderr.read().decode('utf-8')
+        ssh_command(ssh, script)
 
-        if error == "":
-            print("No error")
-        else:
-            return Response(f"Error while executing script : {error}", status=500)
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in the command : {e}", status=500)
         ssh.close()
     except:
         raise SSHException("Can't connect to NAS")
@@ -149,42 +143,49 @@ def run_script():
     return redirect(url_for('main_page'), code=302)
 
 
+# TO REFACTOR _____________________________________________________________________________________________________________________________
+
+
 @app.route("/send_cron_job", methods=['POST'])
 def send_cron_job():
+    cron_notation = request.form.get('cron_notation')
     try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        _, ssh_stdout, _ = ssh.exec_command("crontab -l")
-        stdout = ssh_stdout.readlines()
-        cron_notation = request.form.get('cron_notation')
-        stdout[-1] = F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} && curl -sSf 192.168.0.235:5000/send_telegram_message?message=\"Test de message\" && sleep 300 && curl -sSf {os.environ.get('IP_RASPBERRY')}/send_telegram_script && sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
+        stdout = ssh_command(ssh, "crontab -l")
+        stdout[-1] = generate_cronjob(cron_notation, messages['start_up_command_sent'],
+                                      messages['backup_start_in_one_minute'], 2, 2)
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in the command : {e}", status=500)
     except:
-        raise Exception("Can't connect to raspberry pi to send cronjob")
+        return Response("Something went wrong while connecting to Raspberry and sending cronjob", status=500)
 
-    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
-        for line in stdout:
-            f.write(line)
+    write_cronjob_file(stdout)
 
     with SCPClient(ssh.get_transport()) as scp:
         scp.put(os.environ.get("NAME_FILE_CRONJOB"),
                 f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
         scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
 
-    _, ssh_stdout, _ = ssh.exec_command(
-        f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
-    _, ssh_stdout, _ = ssh.exec_command(
-        f"dos2unix -n ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
-    _, ssh_stdout, error = ssh.exec_command(
-        f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    try:
+        ssh_command(
+            ssh, f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
+        ssh_command(ssh,
+                    f"dos2unix -n -xxxq ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
+        ssh_command(ssh,
+                    f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in the command while sending cronjob : {e}", status=500)
     ssh.close()
 
-    message = "Cron job send to Raspberry pi"
-    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
-    requests.get(url).json()  # this sends the message
-
+    send_message(messages['cronjob_sent_to_raspberry'])
     return redirect(url_for('status'))
+
+
+def write_cronjob_file(file):
+    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
+        for line in file:
+            f.write(line)
 
 
 @app.route("/status", methods=['GET'])
@@ -269,8 +270,6 @@ def send_telegram_script():
 @app.route("/send_telegram_message", methods=['GET'])
 def send_telegram_message():
     message = request.args.get('message')
-    # put space in hexa code for each space in message
-    # message = message.replace(" ", "%20")
     url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
 
     response = requests.get(url).json()
