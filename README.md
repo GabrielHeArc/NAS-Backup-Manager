@@ -31,7 +31,7 @@ This is a web app that allows you to backup your files to a remote server. It is
 | `add_folder()` | **/add** | add a folder to the backup list | - |
 | `remove_folder()` | **/remove** | remove a folder from the backup list | - |
 | `generate()` | **/generate** | generate the backup script | - Create a folder in Raspberry to host temporary files, parse date and time for cron notation and full notation, send script telegram to NAS, get free space on backup disk, get usage of disk for folder to backup |
-| `run_script()` | **/send_script** | send the backup script to the NAS and run it | Send backup script to the NAS and run it, send a Telegram notification |
+| `run_script()` | **/run_script** | send the backup script to the NAS and run it | Send backup script to the NAS and run it, send a Telegram notification |
 | `send_cron_job()` | **/send_cron_job** | send the cron job to the NAS | Create text for cron file, Send cron job to the NAS cron file : convert the temp file generated, etc. |
 | `status()` | **/status** | get the status of the backup | - |
 | `start_nas` | **/start_nas** | start the NAS | - |

@@ -9,7 +9,7 @@ from dotenv import load_dotenv, find_dotenv
 import requests
 
 
-from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command
+from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
 
 app = Flask(__name__)
 load_dotenv(find_dotenv())
@@ -115,13 +115,13 @@ def generate():
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation)
 
 
-@app.route("/send_script", methods=['POST']) # TODO REFACTOR AND TO REMOVE
+@app.route("/run_script", methods=['POST']) # TODO REFACTOR AND TO REMOVE
 def run_script():
     """
     Summary : Send script to NAS for direct execution
     Method : POST
     Data : script
-    route : /send_script
+    route : /run_script
 
     """
     try:
@@ -135,10 +135,13 @@ def run_script():
         ssh_command(ssh, script)
 
     except ErrorInCommandOutput as e:
-        return Response(f"Error in the command : {e}", status=500)
-        ssh.close()
-    except:
-        raise SSHException("Can't connect to NAS")
+        return Response(f"Error in the command: {e}", status=500)
+
+    except SSHException:
+        return Response("Can't connect to NAS", status=500)
+
+    except Exception as e:
+        return Response(f"Something went wrong while sending script to NAS : {e}", status=500)
 
     return redirect(url_for('main_page'), code=302)
 
@@ -153,12 +156,11 @@ def send_cron_job():
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         stdout = ssh_command(ssh, "crontab -l")
-        stdout[-1] = generate_cronjob(cron_notation, messages['start_up_command_sent'],
-                                      messages['backup_start_in_one_minute'], 2, 2)
+        stdout[-1] = generate_cronjob(cron_notation, messages['backup_start_in_one_minute'], 2, 2)
     except ErrorInCommandOutput as e:
-        return Response(f"Error in the command : {e}", status=500)
-    except:
-        return Response("Something went wrong while connecting to Raspberry and sending cronjob", status=500)
+        return Response(f"Error in the command: {e}", status=500)
+    except Exception as e:
+        return Response(f"Something went wrong while connecting to Raspberry and sending cronjob : {e}", status=500)
 
     write_cronjob_file(stdout)
 
@@ -171,7 +173,7 @@ def send_cron_job():
         ssh_command(
             ssh, f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
         ssh_command(ssh,
-                    f"dos2unix -n -xxxq ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
+                    f"dos2unix -n -q ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
         ssh_command(ssh,
                     f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
     except ErrorInCommandOutput as e:
@@ -179,29 +181,27 @@ def send_cron_job():
     ssh.close()
 
     send_message(messages['cronjob_sent_to_raspberry'])
-    return redirect(url_for('status'))
+    return redirect(url_for('status'), code=302)
 
 
-def write_cronjob_file(file):
-    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
-        for line in file:
-            f.write(line)
+# TO REFACTOR _____________________________________________________________________________________________________________________________
 
 
 @app.route("/status", methods=['GET'])
 def status():
     try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get(
+        ssh = ssh_connection(os.environ.get("IP_NAS"), username=os.environ.get(
             "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
-    except:
-        raise Exception("Can't connect to NAS")
+    except SSHException:
+        return Response("Can't connect to NAS", status=500)
 
     today_date = datetime.datetime.now().strftime("%Y-%m-%d")
-    ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(
-        f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt")
-    stdout = ssh_stdout.readlines()
+    try:
+        stdout = ssh_command(ssh, f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt 2>/dev/null")
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in the command : {e}", status=500)
+    except Exception as e:
+        return Response(f"Something went wrong while sending command to NAS : {e}", status=500)
     ssh.close()
 
     with open("script.sh", "r") as f:
@@ -218,18 +218,18 @@ def status():
         for line in stdout:
             f.write(line)
 
-    status_complete = "BACKUP IN PROGRESS"
+    status_complete = messages['backup_in_progress']
     # Read file add check if word "START" or "END" is in line
     with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
         for line in f:
-            if "START" in line:
+            if "START" in line: #TODO put in config file
                 status_list[line.split(" ")[1]].insert(0, line.split(" ")[3])
 
-            if "END" in line:
+            if "END" in line: #TODO put in config file
                 status_list[line.split(" ")[1]].insert(1, line.split(" ")[3])
 
-            if "BACKUP COMPLETE" in line:
-                status_complete = "BACKUP COMPLETE"
+            if messages['backup_completed'] in line:
+                status_complete = messages['backup_completed']
 
     return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list, status_complete=status_complete)
 
@@ -242,29 +242,12 @@ def start_nas():
             ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
                 "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
             ssh.exec_command(f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
-    except:
-        raise Exception("Can't connect to raspberry pi")
+    except SSHException:
+        return Response("Can't connect to Raspberry", status=500)
 
-    return redirect(url_for('main_page'))
+    send_message(messages['start_up_command_sent'])
 
-
-# deprecated /!\ do not use
-@app.route("/send_telegram_script", methods=['GET'])
-def send_telegram_script():
-    try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get(
-            "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
-
-        with SCPClient(ssh.get_transport()) as scp:
-            scp.put(os.environ.get("TELEGRAM_SCRIPT"),
-                    f"~/{os.environ.get('TELEGRAM_SCRIPT')}")
-        ssh.exec_command(f"chmod a+x {os.environ.get('TELEGRAM_SCRIPT')}")
-    except Exception as e:
-        return Response(status=500)
-
-    return Response(status=200)
+    return redirect(url_for('main_page'), code=302)
 
 
 @app.route("/send_telegram_message", methods=['GET'])

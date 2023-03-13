@@ -35,6 +35,11 @@ def ssh_connection(ip, username, password):
     return ssh
 
 
+def write_cronjob_file(file):
+    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
+        for line in file:
+            f.write(line)
+
 def ssh_command(ssh, command):
     _, ssh_stdout, ssh_stderr = ssh.exec_command(command)
     stdout = ssh_stdout.readlines()
@@ -101,24 +106,27 @@ def parse_date_and_time(date_and_time):
         date_format_input, "%d of %b %Y at %H:%M")
     return date_format_output, full_date
 
-def create_curl_string(message):
-    url = f"http://{os.environ.get('TEMPORARY_HOST_FOR_TESTING')}/send_telegram_message"
+def create_curl_string(endpoint, message=""):
+    url = f"http://{os.environ.get('TEMPORARY_HOST_FOR_TESTING')}/{endpoint}"
+
+    if message == "":
+        return url
     params = {"message": message}
     encoded_params = urllib.parse.urlencode(params)
     encoded_url = url + '?' + encoded_params
     return encoded_url
 
 
-def generate_cronjob(cron_notation, message_1, message_2, sleep_1, sleep_2):
+def generate_cronjob(cron_notation, message_1, sleep_1, sleep_2):
     cronjob = ""
-    cronjob += F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} "
-    cronjob += F"&& curl -sSf {create_curl_string(message_1)} "
+    cronjob += F"{cron_notation} curl -sSf {create_curl_string('start_nas')} "
     cronjob += F"&& sleep {sleep_1} "
-    cronjob += F"&& curl -sSf {create_curl_string(message_2)} "
-    cronjob += F"&& sleep {sleep_2}"
+    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', message_1)} "
+    cronjob += F"&& sleep {sleep_2} "
+    # TODO REFACTOR LINE BELOW
+    cronjob += F"&& sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh"
     cronjob += F"\n"
     return cronjob
-    # stdout[-1] = F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} && curl -sSf 192.168.0.235:5000/send_telegram_message?message=\"Test de message\" && sleep 300 && curl -sSf {os.environ.get('IP_RASPBERRY')}/send_telegram_script && sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
 
 
 def generate_script(folders):
@@ -134,15 +142,15 @@ def generate_script(folders):
 
     script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
     for folder in folders:
-        script += f"echo \"START {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-        script += f"./{os.environ.get('TELEGRAM_SCRIPT')} {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'START backup for folder {folder.strip()}' && "
-        script += f"cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{date}\" && "
-        script += f"echo \"END {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-        script += f"./{os.environ.get('TELEGRAM_SCRIPT')} {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'END backup for folder {folder.strip()}' && "
+        script += f"echo \"START {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'START backup for folder {folder.strip()}')} "
+        script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{date}\" "
+        script += f"&& echo \"END {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'END backup for folder {folder.strip()}')} && "
 
-    script += f"echo \"BACKUP COMPLETED\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" && "
-    script += f"./{os.environ.get('TELEGRAM_SCRIPT')} {os.environ.get('TOKEN_BOT_TELEGRAM')} {os.environ.get('CHAT_ID_TELEGRAM')} 'BACKUP COMPLETED' || "
-    script += f"echo \"Error\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
+    script += f"echo \"BACKUP COMPLETED\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+    script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'BACKUP COMPLETED')} "
+    script += f"|| echo \"Error\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
 
     return script
 
