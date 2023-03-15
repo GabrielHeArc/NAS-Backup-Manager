@@ -1,7 +1,6 @@
 import datetime
 import os
-from flask import Response
-from paramiko import SSHClient, AutoAddPolicy
+from paramiko import SSHClient, AutoAddPolicy, SSHException
 import requests
 from scp import SCPClient
 from configparser import ConfigParser
@@ -9,36 +8,18 @@ import urllib.parse
 
 from CustomException import ErrorInCommandOutput
 
-
 def load_config():
     config = ConfigParser()
     config.read('config.ini')
     return dict(config['messages'])
 
-def format_telegram_message(message):
-    """
-    Summary : Format message to send to telegram
-    :param message: message to send
-    :return: message formatted
-
-    """
-    message = message.replace(" ", "%20")
-    message = message.replace("\n", "%0A")
-    return message
-
 
 def ssh_connection(ip, username, password):
     ssh = SSHClient()
-    ssh.set_missing_host_key_policy(AutoAddPolicy()) # TODO change to RejectPolicy, but need to create endpoint to send key to NAS before
+    ssh.set_missing_host_key_policy(AutoAddPolicy())
     ssh.connect(ip, username=username, password=password)
-
     return ssh
 
-
-def write_cronjob_file(file):
-    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
-        for line in file:
-            f.write(line)
 
 def ssh_command(ssh, command):
     _, ssh_stdout, ssh_stderr = ssh.exec_command(command)
@@ -47,6 +28,13 @@ def ssh_command(ssh, command):
     if stderr != "":
         raise ErrorInCommandOutput(stderr)
     return stdout
+
+
+def write_cronjob_file(file):
+    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
+        for line in file:
+            f.write(line)
+
 
 def send_message(message):
     """
@@ -59,9 +47,8 @@ def send_message(message):
     encoded_params = urllib.parse.urlencode(params)
     encoded_url = url + '?' + encoded_params
     response = requests.get(encoded_url)  # this sends the message
-
-    # ternary operator in return if true return 1 else return 0
     return True if response.status_code == 200 else False
+
 
 def get_folders():
     with open("config.txt", "r") as f:
@@ -81,12 +68,10 @@ def convert_cron_notation(date_format):
     """
     date = date_format.split(" ")[0]
     time = date_format.split(" ")[1]
-
     month = date.split("-")[1]
     day = date.split("-")[2]
     hour = time.split(":")[0]
     minute = time.split(":")[1]
-
     return f"{minute} {hour} {day} {month} *"
 
 
@@ -106,6 +91,7 @@ def parse_date_and_time(date_and_time):
         date_format_input, "%d of %b %Y at %H:%M")
     return date_format_output, full_date
 
+
 def create_curl_string(endpoint, message=""):
     url = f"http://{os.environ.get('TEMPORARY_HOST_FOR_TESTING')}/{endpoint}"
 
@@ -121,16 +107,16 @@ def generate_cronjob(cron_notation, message_1, sleep_1, sleep_2):
     cronjob = ""
     cronjob += F"{cron_notation} curl -sSf {create_curl_string('start_nas')} "
     cronjob += F"&& sleep {sleep_1} "
+    cronjob += f" && curl -sSf {create_curl_string('send_key')}"
     cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', message_1)} "
     cronjob += F"&& sleep {sleep_2} "
     # TODO REFACTOR LINE BELOW
-    cronjob += F"&& sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh"
+    cronjob += F"&& ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh"
     cronjob += F"\n"
     return cronjob
 
 
 def generate_script(folders):
-    # TODO REFACTOR THIS FUNCTION
     """
     Summary : Create script to execute on NAS
     :param folders: list of folders to backup
@@ -140,17 +126,25 @@ def generate_script(folders):
     script = ""
     date = datetime.datetime.now().date()
 
+    error_while_backup_up_folder = "error_while_backup_up_folder"
+    start_backup_for_folder = "start_backup_for_folder"
+    end_backup_for_folder = "end_backup_for_folder"
+    unknown_error = "unknown_error"
+    backup_completed = "backup_completed"
+
     script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
     for folder in folders:
-        script += f"echo \"START {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
-        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'START backup for folder {folder.strip()}')} "
+        script += f"echo \"f'{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
         script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{date}\" "
-        script += f"&& echo \"END {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
-        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'END backup for folder {folder.strip()}')} && "
+        script += f"|| echo \"f'{load_config()[error_while_backup_up_folder]} {folder.strip()}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt; "
+        script += f"curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backup_up_folder]} {folder.strip()}')}"
+        script += f"&& echo \"f'{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[end_backup_for_folder]} {folder.strip()}')} && "
 
-    script += f"echo \"BACKUP COMPLETED\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
-    script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'BACKUP COMPLETED')} "
-    script += f"|| echo \"Error\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
+    script += f"echo \"f'{load_config()[backup_completed]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+    script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[backup_completed]}')} "
+    script += f"|| echo \"f'{load_config()[unknown_error]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
 
     return script
 
@@ -174,30 +168,29 @@ def send_script_for_telegram_notification():
 
 def get_free_space_on_disk():
     try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get(
-            "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
-        stdin, stdout, stderr = ssh.exec_command("df /mnt/USB/USB1_c1")
-        free_space = stdout.readlines()[1].split(" ")[-5]
+        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
+            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
+        stdout = ssh_command(ssh, "df /mnt/USB/USB1_c1")
+        free_space = stdout[1].split(" ")[-5]
         return free_space
+    except ErrorInCommandOutput as e:
+        raise e
     except Exception as e:
         raise e
 
 
 def get_disk_usage_for_folder_list(folder_list):
     try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get(
-            "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
-
+        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
+            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
         disk_usage_dict = {}
         for folder in folder_list:
-            stdin, stdout, stderr = ssh.exec_command(
-                f"du -s /mnt/HD/HD_a2/{folder.strip()}")
-            disk_usage = stdout.readline()
-            disk_usage_dict[folder.strip()] = disk_usage.split("\t")[0]
+            stdout = ssh_command(ssh, f"du -s /mnt/HD/HD_a2/{folder.strip()}")
+            disk_usage_dict[folder.strip()] = stdout[0].split("\t")[0]
+    except ErrorInCommandOutput as e:
+        raise e
+    except SSHException as e:
+        raise e
     except Exception as e:
         raise e
 

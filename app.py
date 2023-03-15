@@ -44,10 +44,8 @@ def add_folder():
         if new_folder not in list_folders:
             file.write(new_folder)
         else:
-            # TODO : error page
             return Response("Duplicate : Folder already in list", status=409)
     return redirect(url_for('main_page'), code=302)
-
 
 @app.route("/remove", methods=['GET'])
 def remove():
@@ -74,11 +72,60 @@ def remove():
                 f.write(folder)
             else:
                 status_code = 302
-
     if status_code != 302:
-        return Response("Not found", status=404)
+        return Response(messages['500_error'], status=500)
 
     return redirect(url_for('main_page'), code=302)
+
+@app.route("/send_cron_job", methods=['POST'])
+def send_cron_job():
+    cron_notation = request.form.get('cron_notation')
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, "crontab -l")
+        stdout[-1] = generate_cronjob(cron_notation, messages['backup_start_in_one_minute'], 2, 2)
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['error_in_command']} : {e}", status=500)
+    except Exception as e:
+        return Response(f"{messages['something_went_wrong_while_connecting_to_raspberry_and_cronjob']} : {e}", status=500)
+
+    write_cronjob_file(stdout)
+
+    with SCPClient(ssh.get_transport()) as scp:
+        scp.put(os.environ.get("NAME_FILE_CRONJOB"),
+                f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
+        scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
+
+    try:
+        ssh_command(
+            ssh, f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
+        ssh_command(ssh,
+                    f"dos2unix -n -q ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
+        ssh_command(ssh,
+                    f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['something_went_wrong_while_sending_cronjob']} : {e}", status=500)
+    ssh.close()
+
+    send_message(messages['cronjob_sent_to_raspberry'])
+    return redirect(url_for('status'), code=302)
+
+@app.route("/send_key", methods=['GET'])
+def send_key_to_nas():
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        print(stdout)
+    except SSHException as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+
+    send_message(messages['public_key_sent_to_nas'])
+    return Response(f"{messages['public_key_sent_to_nas']}", status=200)
 
 
 @app.route("/generate", methods=['POST'])  # TODO REFACTOR
@@ -100,22 +147,41 @@ def generate():
     with open('script.sh', "w") as f:
         f.write(script)
 
-    free_space = get_free_space_on_disk()  # TODO REFACTOR
-    disk_usage = get_disk_usage_for_folder_list(folders)  # TODO REFACTOR
-    free_space = int(free_space)  # TODO REFACTOR
-    disk_usage = int(disk_usage)  # TODO REFACTOR
+    try:
+        free_space = get_free_space_on_disk()
+    except SSHException as e:
+        return Response(f"{messages['Error_while_checking_free_space_on_disk']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['Error_while_checking_free_space_on_disk']} {e}", status=500)
+    except Exception as e:
+        return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)
+
+    try:
+        disk_usage = get_disk_usage_for_folder_list(folders)
+    except SSHException as e:
+        return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)
+    except Exception as e:
+        return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)
+
+    try:
+        free_space = int(free_space)
+        disk_usage = int(disk_usage)
+    except Exception as e:
+        return Response(f"Error while converting free space and disk usage to int : {e}", status=500)
+
     try:
         if free_space >= disk_usage:
             pass
         else:
             raise Exception("Not enough space on disk")
-    except:
+    except Exception:
         return render_template('memory_error.html')
 
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation)
 
-
-@app.route("/run_script", methods=['POST']) # TODO REFACTOR AND TO REMOVE
+@app.route("/run_script", methods=['POST'])
 def run_script():
     """
     Summary : Send script to NAS for direct execution
@@ -144,47 +210,6 @@ def run_script():
         return Response(f"Something went wrong while sending script to NAS : {e}", status=500)
 
     return redirect(url_for('main_page'), code=302)
-
-
-# TO REFACTOR _____________________________________________________________________________________________________________________________
-
-
-@app.route("/send_cron_job", methods=['POST'])
-def send_cron_job():
-    cron_notation = request.form.get('cron_notation')
-    try:
-        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
-            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        stdout = ssh_command(ssh, "crontab -l")
-        stdout[-1] = generate_cronjob(cron_notation, messages['backup_start_in_one_minute'], 2, 2)
-    except ErrorInCommandOutput as e:
-        return Response(f"Error in the command: {e}", status=500)
-    except Exception as e:
-        return Response(f"Something went wrong while connecting to Raspberry and sending cronjob : {e}", status=500)
-
-    write_cronjob_file(stdout)
-
-    with SCPClient(ssh.get_transport()) as scp:
-        scp.put(os.environ.get("NAME_FILE_CRONJOB"),
-                f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
-        scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
-
-    try:
-        ssh_command(
-            ssh, f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
-        ssh_command(ssh,
-                    f"dos2unix -n -q ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
-        ssh_command(ssh,
-                    f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
-    except ErrorInCommandOutput as e:
-        return Response(f"Error in the command while sending cronjob : {e}", status=500)
-    ssh.close()
-
-    send_message(messages['cronjob_sent_to_raspberry'])
-    return redirect(url_for('status'), code=302)
-
-
-# TO REFACTOR _____________________________________________________________________________________________________________________________
 
 
 @app.route("/status", methods=['GET'])
@@ -222,10 +247,10 @@ def status():
     # Read file add check if word "START" or "END" is in line
     with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
         for line in f:
-            if "START" in line: #TODO put in config file
+            if messages['start_backup_for_folder'] in line:
                 status_list[line.split(" ")[1]].insert(0, line.split(" ")[3])
 
-            if "END" in line: #TODO put in config file
+            if messages['end_backup_for_folder'] in line:
                 status_list[line.split(" ")[1]].insert(1, line.split(" ")[3])
 
             if messages['backup_completed'] in line:
