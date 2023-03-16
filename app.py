@@ -84,7 +84,7 @@ def send_cron_job():
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         stdout = ssh_command(ssh, "crontab -l")
-        stdout[-1] = generate_cronjob(cron_notation, messages['backup_start_in_one_minute'], 2, 2)
+        stdout[-1] = generate_cronjob(cron_notation, messages['backup_start_in_one_minute'], os.environ.get('TIME_AFTER_START_UP'), 60)
     except ErrorInCommandOutput as e:
         return Response(f"{messages['error_in_command']} : {e}", status=500)
     except Exception as e:
