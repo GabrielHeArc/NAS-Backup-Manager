@@ -42,7 +42,7 @@ def send_message(message):
     :param message: message to send
 
     """
-    url = f"http://{os.environ.get('TEMPORARY_HOST_FOR_TESTING')}/send_telegram_message"
+    url = f"http://{os.environ.get('IP_RASPBERRY')}/send_telegram_message"
     params = {"message": message}
     encoded_params = urllib.parse.urlencode(params)
     encoded_url = url + '?' + encoded_params
@@ -93,7 +93,7 @@ def parse_date_and_time(date_and_time):
 
 
 def create_curl_string(endpoint, message=""):
-    url = f"http://{os.environ.get('TEMPORARY_HOST_FOR_TESTING')}/{endpoint}"
+    url = f"http://{os.environ.get('IP_RASPBERRY')}/{endpoint}"
 
     if message == "":
         return url
@@ -126,7 +126,7 @@ def generate_script(folders):
     script = ""
     date = datetime.datetime.now().date()
 
-    error_while_backup_up_folder = "error_while_backup_up_folder"
+    error_while_backing_up_folder = "error_while_backing_up_folder"
     start_backup_for_folder = "start_backup_for_folder"
     end_backup_for_folder = "end_backup_for_folder"
     unknown_error = "unknown_error"
@@ -134,17 +134,23 @@ def generate_script(folders):
 
     script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
     for folder in folders:
-        script += f"echo \"f'{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
         script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{date}\" "
-        script += f"|| echo \"f'{load_config()[error_while_backup_up_folder]} {folder.strip()}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt; "
-        script += f"curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backup_up_folder]} {folder.strip()}')}"
-        script += f"&& echo \"f'{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
-        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[end_backup_for_folder]} {folder.strip()}')} && "
+        # script += "|| { "
+        # script += f"echo \"{load_config()[error_while_backing_up_folder]} {folder.strip()} at start\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} "
+        # script += "}; "
+        script += f"&& echo \"{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[end_backup_for_folder]} {folder.strip()}')} "
+        # script += "|| {"
+        # script += f"echo \"{load_config()[error_while_backing_up_folder]} {folder.strip()} at end\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} && "
+        # script += "} "
 
-    script += f"echo \"f'{load_config()[backup_completed]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+    script += f"echo \"{load_config()[backup_completed]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
     script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[backup_completed]}')} "
-    script += f"|| echo \"f'{load_config()[unknown_error]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
+    script += f"|| echo \"{load_config()[unknown_error]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
 
     return script
 
