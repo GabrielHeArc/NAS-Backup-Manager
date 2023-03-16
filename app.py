@@ -270,6 +270,7 @@ def start_nas():
     except SSHException:
         return Response("Can't connect to Raspberry", status=500)
 
+    send_message(messages['nas_starting'])
     send_message(messages['start_up_command_sent'])
 
     return redirect(url_for('main_page'), code=302)
