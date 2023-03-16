@@ -104,10 +104,14 @@ def create_curl_string(endpoint, message=""):
 
 
 def generate_cronjob(cron_notation, message_1, sleep_1, sleep_2):
+
+    nas_starting = "nas_starting"
+    
     cronjob = ""
     cronjob += F"{cron_notation} curl -sSf {create_curl_string('start_nas')} "
+    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', load_config()[nas_starting])} "
     cronjob += F"&& sleep {sleep_1} "
-    cronjob += f" && curl -sSf {create_curl_string('send_key')}"
+    cronjob += f"&& curl -sSf {create_curl_string('send_key')} "
     cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', message_1)} "
     cronjob += F"&& sleep {sleep_2} "
     # TODO REFACTOR LINE BELOW
