@@ -84,7 +84,7 @@ def send_cron_job():
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         stdout = ssh_command(ssh, "crontab -l")
-        stdout[-1] = generate_cronjob(cron_notation, messages['backup_start_in_one_minute'], os.environ.get('TIME_AFTER_START_UP'), 60)
+        stdout[-1] = generate_cronjob(cron_notation, os.environ.get('TIME_AFTER_START_UP'), 60)
     except ErrorInCommandOutput as e:
         return Response(f"{messages['error_in_command']} : {e}", status=500)
     except Exception as e:
@@ -262,15 +262,20 @@ def status():
 @app.route("/start_nas", methods=['GET'])
 def start_nas():
     try:
-        with SSHClient() as ssh:
-            ssh.set_missing_host_key_policy(AutoAddPolicy())
-            ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
-                "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-            ssh.exec_command(f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
+        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        ssh.close()
+    except ErrorInCommandOutput as e:
+        send_message(messages['nas_is_not_started'])
+        return Response(f"Error in the command : {e}", status=500)
     except SSHException:
+        send_message(messages['nas_is_not_started'])
         return Response("Can't connect to Raspberry", status=500)
+    finally:
+        ssh.close()
 
-    send_message(messages['nas_starting'])
     send_message(messages['start_up_command_sent'])
 
     return redirect(url_for('main_page'), code=302)

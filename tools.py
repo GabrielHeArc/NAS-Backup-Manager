@@ -103,15 +103,15 @@ def create_curl_string(endpoint, message=""):
     return encoded_url
 
 
-def generate_cronjob(cron_notation, message_1, sleep_1, sleep_2):
+def generate_cronjob(cron_notation, sleep_1, sleep_2):
 
-    nas_starting = "nas_starting"
+    backup_start_in_one_minute = "backup_start_in_one_minute"
 
     cronjob = ""
     cronjob += F"{cron_notation} curl -sSf {create_curl_string('start_nas')} "
     cronjob += F"&& sleep {sleep_1} "
     cronjob += f"&& curl -sSf {create_curl_string('send_key')} "
-    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', message_1)} "
+    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', {load_config()[backup_start_in_one_minute]})} "
     cronjob += F"&& sleep {sleep_2} "
     # TODO REFACTOR LINE BELOW
     cronjob += F"&& ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh"
