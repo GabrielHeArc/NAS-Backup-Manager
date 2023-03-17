@@ -292,7 +292,7 @@ def start_nas_api():
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
-        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
     except ErrorInCommandOutput as e:
         send_message(messages['nas_is_not_started'])
         return Response(f"Error in the command : {e}", status=500)
