@@ -8,12 +8,12 @@
         Status backup
     </button>
 </a>
-<a href="{{ url_for('start_nas') }}">
+<form method="POST" action="{{ url_for('start_nas') }}">
     <button type="button"
         class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
         Start NAS
     </button>
-</a>
+</form>
 {% endblock %}
 
 
