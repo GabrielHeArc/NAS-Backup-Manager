@@ -2,18 +2,19 @@
 
 {% block header %}
 <h1>{{ app_title }} </h1>
-<a href="{{ url_for('status') }}">
-    <button type="button"
-        class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
-        Status backup
-    </button>
-</a>
-<form method="POST" action="{{ url_for('start_nas') }}">
-    <button type="button"
-        class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
-        Start NAS
-    </button>
-</form>
+<div class="inline-flex space-x-2">
+    <a href="{{ url_for('status') }}">
+        <button type="button"
+            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
+            Status backup
+        </button>
+    </a>
+    <form method="POST" action="{{ url_for('start_nas_button') }}">
+        <input type="submit" value="Start NAS"
+            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
+        </button>
+    </form>
+</div>
 {% endblock %}
 
 
@@ -65,10 +66,26 @@
                             clip-rule="evenodd"></path>
                     </svg>
                 </div>
-                <input type="date" name="date_and_time" id="date" value="2023-02-01"
+                <input type="date" name="date_and_time" id="date"
                     class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
             </div>
         </div>
+        <script>
+            // Récupérer l'élément input avec l'ID "date"
+            const dateInput = document.getElementById("date");
+
+            // Créer une instance de l'objet Date avec la date du jour
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = today.getMonth() + 1;
+            const day = today.getDate(); // TODO ADD 1 DAY
+            const formattedDate = `${year}-${month < 10 ? "0" + month : month}-${day < 10 ? "0" + day : day}`;
+
+            // Affecter la date formatée à la valeur de l'élément input
+            dateInput.value = formattedDate;
+        </script>
+
+
         <div>
             <label for="time">Heures et minutes</label>
             <input type="time" name="date_and_time" value="04:00" id="time"

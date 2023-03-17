@@ -260,13 +260,12 @@ def status():
 
 
 @app.route("/start_nas", methods=['GET'])
-def start_nas():
+def start_nas_button():
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
         ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
-        ssh.close()
     except ErrorInCommandOutput as e:
         send_message(messages['nas_is_not_started'])
         return Response(f"Error in the command : {e}", status=500)
@@ -281,13 +280,12 @@ def start_nas():
     return redirect(url_for('main_page'), code=302)
 
 @app.route("/start_nas", methods=['POST'])
-def start_nas():
+def start_nas_api():
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
         ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
-        ssh.close()
     except ErrorInCommandOutput as e:
         send_message(messages['nas_is_not_started'])
         return Response(f"Error in the command : {e}", status=500)
@@ -299,8 +297,7 @@ def start_nas():
 
     send_message(messages['nas_is_starting'])
 
-    return Response(f"{messages['start_up_command_sent']}", status=200)
-
+    return redirect(url_for('main_page'), code=302)
 
 
 @app.route("/send_telegram_message", methods=['GET'])

@@ -42,7 +42,7 @@ def send_message(message):
     :param message: message to send
 
     """
-    url = f"http://{os.environ.get('IP_RASPBERRY')}/send_telegram_message"
+    url = f"http://{os.environ.get('IP_HOST')}/send_telegram_message"
     params = {"message": message}
     encoded_params = urllib.parse.urlencode(params)
     encoded_url = url + '?' + encoded_params
@@ -93,7 +93,7 @@ def parse_date_and_time(date_and_time):
 
 
 def create_curl_string(endpoint, message=""):
-    url = f"http://{os.environ.get('IP_RASPBERRY')}/{endpoint}"
+    url = f"http://{os.environ.get('IP_HOST')}/{endpoint}"
 
     if message == "":
         return url
@@ -111,7 +111,7 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
     cronjob += F"{cron_notation} curl -sSf {create_curl_string('start_nas')} "
     cronjob += F"&& sleep {sleep_1} "
     cronjob += f"&& curl -sSf {create_curl_string('send_key')} "
-    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', {load_config()[backup_start_in_one_minute]})} "
+    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_start_in_one_minute])} "
     cronjob += F"&& sleep {sleep_2} "
     # TODO REFACTOR LINE BELOW
     cronjob += F"&& ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh"
