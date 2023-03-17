@@ -264,18 +264,25 @@ def start_nas_button():
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
-        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
     except ErrorInCommandOutput as e:
-        send_message(messages['nas_is_not_started'])
-        return Response(f"Error in the command : {e}", status=500)
+        send_message(f"{messages['nas_is_not_started']} {messages['trying_to_start_nas']}")
+        ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
+        try:
+            ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_AFTER')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        except ErrorInCommandOutput as e:
+            send_message(messages['nas_failed_to_start'])
+            return Response(f"{messages['nas_failed_to_start']} : Error => {e}", status=500)
+        except SSHException:
+            send_message(messages['error_while_checking_nas_state'])
+            return Response("Can't connect to Raspberry", status=500)
     except SSHException:
-        send_message(messages['nas_is_not_started'])
+        send_message(messages['error_while_checking_nas_state'])
         return Response("Can't connect to Raspberry", status=500)
     finally:
         ssh.close()
 
-    send_message(messages['nas_is_starting'])
+    send_message(messages['nas_is_started'])
 
     return redirect(url_for('main_page'), code=302)
 
