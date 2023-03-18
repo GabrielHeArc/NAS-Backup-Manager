@@ -337,4 +337,4 @@ def send_telegram_message():
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=False)
+    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=os.environ.get('FLASK_DEBUG'))
