@@ -1,143 +1,280 @@
 import datetime
 from flask import Flask, Response, render_template, redirect, url_for, request
-from paramiko import SSHClient, AutoAddPolicy
+from paramiko import SSHClient, AutoAddPolicy, SSHException
 from scp import SCPClient
+from CustomException import ErrorInCommandOutput
 import app
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
 
-from tools import get_folders, convert_cron_notation, parse_date_and_time, script, send_script_for_telegram_notification, get_free_space_on_disk, get_disk_usage_for_folder_list
+from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
 
 app = Flask(__name__)
 load_dotenv(find_dotenv())
+messages = load_config()
+
 
 @app.route("/")
 def main_page():
+    """
+    Summary : Main page with list of folders. User can add folder or remove folder from list of folders selected for backup. User can also choose a date and time for backup for cronjob.
+    Method : GET
+    Parameters : None
+    route : /
+
+    """
     return render_template('index.html', folders=get_folders(), app_title=os.environ.get("APP_TITLE"))
 
-@app.route("/add_folder", methods=['GET'])
+
+@app.route("/add", methods=['GET'])
 def add_folder():
+    """
+    Summary : Add folder to list of folders selected for backup
+    Method : GET
+    Parameter : new_folder
+    route : /add?new_folder=folder_name
+
+    """
     new_folder = request.args.get('new_folder')
-    with open("config.txt", "r+") as f:
-        d = f.readlines()
-        if new_folder not in d:
-            f.write(new_folder)
-            f.write("\n")
+    with open("config.txt", "r+") as file:
+        list_folders = file.readlines()
+        new_folder = f"{new_folder} \n"
+        if new_folder not in list_folders:
+            file.write(new_folder)
         else:
-            print("already in")
-    return redirect(url_for('main_page'))
+            return Response("Duplicate : Folder already in list", status=409)
+    return redirect(url_for('main_page'), code=302)
 
-@app.route("/<name_folder>/remove", methods=['GET'])
-def remove(name_folder):
-    with open("config.txt", "r+") as f:
-        d = f.readlines()
-        f.seek(0)
-        for i in d:
-            if i != name_folder:
-                f.write(i)
-        f.truncate()
-    return redirect(url_for('main_page'))
 
-@app.route("/generate", methods=['POST'])
+@app.route("/remove", methods=['GET'])
+def remove():
+    """
+    Summary : Remove folder from list of folders selected for backup
+    Method : GET
+    Parameter : to_remove
+    route : /remove?to_remove=folder_name
+
+    """
+    to_remove = request.args.get('to_remove')
+    status_code = 404
+
+    # read file and store item in list
+    with open("config.txt", "r") as f:
+        list_folders = f.readlines()
+        # convert bytes to string and put in list
+        list_folders = [str(folder) for folder in list_folders]
+
+    # write file and remove item in parameter from list if it exists
+    with open("config.txt", "w") as f:
+        for folder in list_folders:
+            if folder.strip() != to_remove.strip():
+                f.write(folder)
+            else:
+                status_code = 302
+    if status_code != 302:
+        return Response(messages['500_error'], status=500)
+
+    return redirect(url_for('main_page'), code=302)
+
+
+@app.route("/generate", methods=['POST'])  # TODO REFACTOR
 def generate():
+    """
+    Summary : Generate script for backup and send it to NAS for execution
+    Method : POST
+    Data : list of folders selected for backup, date and time for cronjob
+    route : /generate
+    """
     folders = request.form.getlist('folder')
+    create_temp_folder()  # create temp folder for backup on Raspberry
 
-    try:
-        with SSHClient() as ssh:
-            ssh.set_missing_host_key_policy(AutoAddPolicy())
-            ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-            ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
-    except:
-        raise Exception("Can't connect to raspberry pi")
-
-    cron_data, date_string = parse_date_and_time(request.form.getlist('date_and_time'))
+    cron_data, date_string = parse_date_and_time(
+        request.form.getlist('date_and_time'))
     cron_notation = convert_cron_notation(date_string)
 
-    scri = script(folders)
+    script = generate_script(folders)
     with open('script.sh', "w") as f:
-        f.write(scri)
+        f.write(script)
 
-    send_script_for_telegram_notification()
-    free_space = get_free_space_on_disk()
-    disk_usage = get_disk_usage_for_folder_list(folders)
-    free_space = int(free_space)
-    disk_usage = int(disk_usage)
+    try:
+        free_space = get_free_space_on_disk()
+    except SSHException as e:
+        return Response(f"{messages['Error_while_checking_free_space_on_disk']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['Error_while_checking_free_space_on_disk']} {e}", status=500)
+    except Exception as e:
+        return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)
+
+    try:
+        disk_usage = get_disk_usage_for_folder_list(folders)
+    except SSHException as e:
+        return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)
+    except Exception as e:
+        return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)
+
+    try:
+        free_space = int(free_space)
+        disk_usage = int(disk_usage)
+    except Exception as e:
+        return Response(f"Error while converting free space and disk usage to int : {e}", status=500)
+
     try:
         if free_space >= disk_usage:
             pass
         else:
             raise Exception("Not enough space on disk")
-    except:
+    except Exception:
         return render_template('memory_error.html')
 
+    return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation)
 
-    return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=scri, cron_data=cron_data, cron_notation=cron_notation)
-
-@app.route("/send_script", methods=['POST'])
-def run_script():
-    try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
-    except:
-        raise Exception("Can't connect to NAS")
-
-    with open("script.sh", "r") as f:
-        script = f.read()
-    message = "Script sent to NAS for execution"
-
-    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
-    requests.get(url).json() # this sends the message
-    ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(script)
-    stdout=ssh_stdout.readlines()
-    ssh.close()
-    return redirect(url_for('main_page'))
 
 @app.route("/send_cron_job", methods=['POST'])
 def send_cron_job():
-    try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        _, ssh_stdout, _ = ssh.exec_command("crontab -l")
-        stdout = ssh_stdout.readlines()
-        cron_notation = request.form.get('cron_notation')
-        stdout[-1] = F"{cron_notation} wakeonlan {os.environ.get('MAC_ADDRESS')} && sleep 300 && curl -sSf {os.environ.get('IP_RASPBERRY')}/send_telegram_script && sshpass -p {os.environ.get('PASSWORD_NAS')} ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh \n"
-    except:
-        raise Exception("Can't connect to raspberry pi to send cronjob")
+    """
+    Summary : Send cronjob to raspberry pi
+    Method : POST
+    Data : cron_notation
+    route : /send_cron_job
 
-    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
-        for line in stdout:
-            f.write(line)
+    """
+    cron_notation = request.form.get('cron_notation')
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, "crontab -l")
+        stdout[-1] = generate_cronjob(cron_notation, os.environ.get('TIME_AFTER_START_UP'), 60)
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['error_in_command']} : {e}", status=500)
+    except Exception as e:
+        return Response(f"{messages['something_went_wrong_while_connecting_to_raspberry_and_cronjob']} : {e}", status=500)
+
+    write_cronjob_file(stdout)
 
     with SCPClient(ssh.get_transport()) as scp:
-        scp.put(os.environ.get("NAME_FILE_CRONJOB"), f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
+        scp.put(os.environ.get("NAME_FILE_CRONJOB"),
+                f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
         scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
 
-    _, ssh_stdout, _ = ssh.exec_command(f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
-    _, ssh_stdout, _ = ssh.exec_command(f"dos2unix -n ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
-    _, ssh_stdout, error = ssh.exec_command(f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    try:
+        ssh_command(
+            ssh, f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
+        ssh_command(ssh,
+                    f"dos2unix -n -q ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
+        ssh_command(ssh,
+                    f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['something_went_wrong_while_sending_cronjob']} : {e}", status=500)
     ssh.close()
 
-    message = "Cron job send to Raspberry pi"
-    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
-    requests.get(url).json() # this sends the message
+    send_message(messages['cronjob_sent_to_raspberry'])
+    return redirect(url_for('status'), code=302)
 
-    return redirect(url_for('status'))
+
+@app.route("/send_key", methods=['POST'])
+def send_key_to_nas():
+    """
+    Summary : Send public key to nas
+    Method : POST
+    Data : None
+    route : /send_key
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        print(stdout)
+    except SSHException as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+
+    send_message(messages['public_key_sent_to_nas'])
+    return redirect(url_for('main_page'), code=302)
+
+
+@app.route("/send_key", methods=['GET'])
+def send_key_api():
+    """
+    Summary : Send public key to nas
+    Method : GET
+    Parameters : None
+    route : /send_key
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        print(stdout)
+    except SSHException as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+
+    send_message(messages['public_key_sent_to_nas'])
+    return Response(f"{messages['public_key_sent_to_nas']}", status=200)
+
+
+@app.route("/run_script", methods=['POST'])
+def run_script():
+    """
+    Summary : Send script to NAS for direct execution
+    Method : POST
+    Data : script
+    route : /run_script
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
+            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
+        if not send_message(messages['script_sent_to_nas']):
+            return Response("Can't send message to Telegram", status=500)
+
+        with open("script.sh", "r") as f:
+            script = f.read()
+        ssh_command(ssh, script)
+
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in the command: {e}", status=500)
+
+    except SSHException:
+        return Response("Can't connect to NAS", status=500)
+
+    except Exception as e:
+        return Response(f"Something went wrong while sending script to NAS : {e}", status=500)
+
+    return redirect(url_for('main_page'), code=302)
+
 
 @app.route("/status", methods=['GET'])
 def status():
+    """
+    Summary : Get status of backup
+    Method : GET
+    Parameters : None
+    route : /status
+
+    """
     try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
-    except:
-        raise Exception("Can't connect to NAS")
+        ssh = ssh_connection(os.environ.get("IP_NAS"), username=os.environ.get(
+            "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+    except SSHException:
+        return Response("Can't connect to NAS", status=500)
 
     today_date = datetime.datetime.now().strftime("%Y-%m-%d")
-    ssh_stdin, ssh_stdout, ssh_stderr = ssh.exec_command(f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt")
-    stdout=ssh_stdout.readlines()
+    try:
+        stdout = ssh_command(ssh, f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt 2>/dev/null")
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in the command : {e}", status=500)
+    except Exception as e:
+        return Response(f"Something went wrong while sending command to NAS : {e}", status=500)
     ssh.close()
 
     with open("script.sh", "r") as f:
@@ -154,48 +291,102 @@ def status():
         for line in stdout:
             f.write(line)
 
-    status_complete="BACKUP IN PROGRESS"
+    status_complete = messages['backup_in_progress']
     # Read file add check if word "START" or "END" is in line
     with open(os.environ.get('NAME_FILE_STATUS'), "r") as f:
         for line in f:
-            if "START" in line:
+            if messages['start_backup_for_folder'] in line:
                 status_list[line.split(" ")[1]].insert(0, line.split(" ")[3])
 
-            if "END" in line:
+            if messages['end_backup_for_folder'] in line:
                 status_list[line.split(" ")[1]].insert(1, line.split(" ")[3])
 
-            if "BACKUP COMPLETE" in line:
-                status_complete = "BACKUP COMPLETE"
+            if messages['backup_completed'] in line:
+                status_complete = messages['backup_completed']
 
     return render_template('status.html',  app_title=os.environ.get("APP_TITLE"), status_list=status_list, status_complete=status_complete)
 
+
 @app.route("/start_nas", methods=['GET'])
-def start_nas():
+def start_nas_button():
+    """
+    Summary : Start NAS
+    Method : GET
+    Parameters : None
+    route : /start_nas
+
+    """
     try:
-        with SSHClient() as ssh:
-            ssh.set_missing_host_key_policy(AutoAddPolicy())
-            ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-            ssh.exec_command(f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
-    except:
-        raise Exception("Can't connect to raspberry pi")
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+    except ErrorInCommandOutput as e:
+        send_message(f"{messages['nas_is_not_started']} {messages['trying_to_start_nas']}")
+        ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
+        try:
+            ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_AFTER')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        except ErrorInCommandOutput as e:
+            send_message(messages['nas_failed_to_start'])
+            return Response(f"{messages['nas_failed_to_start']} : Error => {e}", status=500)
+        except SSHException:
+            send_message(messages['error_while_checking_nas_state'])
+            return Response("Can't connect to Raspberry", status=500)
+    except SSHException:
+        send_message(messages['error_while_checking_nas_state'])
+        return Response("Can't connect to Raspberry", status=500)
+    finally:
+        ssh.close()
 
-    return redirect(url_for('main_page'))
+    send_message(messages['nas_is_started'])
 
-@app.route("/send_telegram_script", methods=['GET'])
-def send_telegram_script():
+    return redirect(url_for('main_page'), code=302)
+
+@app.route("/start_nas", methods=['POST'])
+def start_nas_api():
+    """
+    Summary : Start NAS
+    Method : POST
+    Data : None
+    route : /start_nas
+
+    """
     try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get("USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
+        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+    except ErrorInCommandOutput as e:
+        send_message(messages['nas_is_not_started'])
+        return Response(f"Error in the command : {e}", status=500)
+    except SSHException:
+        send_message(messages['nas_is_not_started'])
+        return Response("Can't connect to Raspberry", status=500)
+    finally:
+        ssh.close()
 
-        with SCPClient(ssh.get_transport()) as scp:
-            scp.put(os.environ.get("TELEGRAM_SCRIPT"), f"~/{os.environ.get('TELEGRAM_SCRIPT')}")
-        ssh.exec_command(f"chmod a+x {os.environ.get('TELEGRAM_SCRIPT')}")
-    except Exception as e:
+    send_message(messages['nas_is_starting'])
+
+    return redirect(url_for('main_page'), code=302)
+
+
+@app.route("/send_telegram_message", methods=['GET'])
+def send_telegram_message():
+    """
+    Summary : Send message to telegram
+    Method : GET
+    Parameters : message
+    route : /send_telegram_message
+
+    """
+    message = request.args.get('message')
+    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
+
+    response = requests.get(url).json()
+    if response['ok']:
+        return Response(status=200)
+    else:
         return Response(status=500)
-
-    return Response(status=200)
 
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=False)
+    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=os.environ.get('FLASK_DEBUG'))
