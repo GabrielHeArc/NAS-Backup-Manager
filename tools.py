@@ -9,12 +9,25 @@ import urllib.parse
 from CustomException import ErrorInCommandOutput
 
 def load_config():
+    """
+    Summary : Load config.ini file
+    :return: dict => with all config
+
+    """
     config = ConfigParser()
     config.read('config.ini')
     return dict(config['messages'])
 
 
 def ssh_connection(ip, username, password):
+    """
+    Summary : Connect to ssh server
+    :param ip: ip of the server
+    :param username: username of the server
+    :param password: password of the server
+    :return: ssh connection
+
+    """
     ssh = SSHClient()
     ssh.set_missing_host_key_policy(AutoAddPolicy())
     ssh.connect(ip, username=username, password=password)
@@ -22,6 +35,13 @@ def ssh_connection(ip, username, password):
 
 
 def ssh_command(ssh, command):
+    """
+    Summary : Execute command on ssh server
+    :param ssh: ssh connection
+    :param command: command to execute
+    :return: list => with all output of the command
+
+    """
     _, ssh_stdout, ssh_stderr = ssh.exec_command(command)
     stdout = ssh_stdout.readlines()
     stderr = ssh_stderr.read().decode('utf-8')
@@ -31,6 +51,11 @@ def ssh_command(ssh, command):
 
 
 def write_cronjob_file(file):
+    """
+    Summary : Write cronjob file
+    :param file: cronjob file
+    return: None
+    """
     with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
         for line in file:
             f.write(line)
@@ -40,7 +65,7 @@ def send_message(message):
     """
     Summary : Send message to telegram
     :param message: message to send
-
+    :return: True if message is sent, False if not
     """
     url = f"http://{os.environ.get('IP_HOST')}/send_telegram_message"
     params = {"message": message}
@@ -51,6 +76,11 @@ def send_message(message):
 
 
 def get_folders():
+    """
+    Summary : Get folders to backup
+    :return: list => with all folders to backup
+
+    """
     with open("config.txt", "r") as f:
         d = f.readlines()
         lists_folder = []
@@ -93,6 +123,13 @@ def parse_date_and_time(date_and_time):
 
 
 def create_curl_string(endpoint, message=""):
+    """
+    Summary : Create curl string
+    :param endpoint: endpoint of the server
+    :param message: message to send to the server
+    :return: curl string
+
+    """
     url = f"http://{os.environ.get('IP_HOST')}/{endpoint}"
 
     if message == "":
@@ -104,7 +141,14 @@ def create_curl_string(endpoint, message=""):
 
 
 def generate_cronjob(cron_notation, sleep_1, sleep_2):
+    """
+    Summary : Create cronjob
+    :param cron_notation: cron notation
+    :param sleep_1: time to sleep before send key
+    :param sleep_2: time to sleep before execute script
+    :return: cronjob
 
+    """
     backup_start_in_one_minute = "backup_start_in_one_minute"
 
     cronjob = ""
@@ -157,25 +201,12 @@ def generate_script(folders):
 
     return script
 
-
-def send_script_for_telegram_notification():
-    try:
-        ssh = SSHClient()
-        ssh.set_missing_host_key_policy(AutoAddPolicy())
-        ssh.connect(os.environ.get("IP_NAS"), username=os.environ.get(
-            "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
-
-        with SCPClient(ssh.get_transport()) as scp:
-            scp.put(os.environ.get("TELEGRAM_SCRIPT"),
-                    f"~/{os.environ.get('TELEGRAM_SCRIPT')}")
-
-        ssh.exec_command(f"chmod a+x {os.environ.get('TELEGRAM_SCRIPT')}")
-
-    except Exception as e:
-        raise e
-
-
 def get_free_space_on_disk():
+    """
+    Summary : Get free space on disk
+    :return: free space on disk
+
+    """
     try:
         ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
             "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
@@ -189,6 +220,12 @@ def get_free_space_on_disk():
 
 
 def get_disk_usage_for_folder_list(folder_list):
+    """
+    Summary : Get disk usage for folder list
+    :param folder_list: list of folder to get disk usage
+    :return: disk usage for folder list
+
+    """
     try:
         ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
             "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
@@ -211,6 +248,11 @@ def get_disk_usage_for_folder_list(folder_list):
 
 
 def create_temp_folder():
+    """
+    Summary : Create temp folder on raspberry pi
+    :return: None
+
+    """
     try:
         with SSHClient() as ssh:
             ssh.set_missing_host_key_policy(AutoAddPolicy())

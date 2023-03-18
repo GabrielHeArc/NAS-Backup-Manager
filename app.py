@@ -8,7 +8,6 @@ import os
 from dotenv import load_dotenv, find_dotenv
 import requests
 
-
 from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
 
 app = Flask(__name__)
@@ -33,7 +32,7 @@ def add_folder():
     """
     Summary : Add folder to list of folders selected for backup
     Method : GET
-    Paramets : new_folder
+    Parameter : new_folder
     route : /add?new_folder=folder_name
 
     """
@@ -47,12 +46,13 @@ def add_folder():
             return Response("Duplicate : Folder already in list", status=409)
     return redirect(url_for('main_page'), code=302)
 
+
 @app.route("/remove", methods=['GET'])
 def remove():
     """
     Summary : Remove folder from list of folders selected for backup
     Method : GET
-    Paramets : to_remove
+    Parameter : to_remove
     route : /remove?to_remove=folder_name
 
     """
@@ -76,73 +76,6 @@ def remove():
         return Response(messages['500_error'], status=500)
 
     return redirect(url_for('main_page'), code=302)
-
-@app.route("/send_cron_job", methods=['POST'])
-def send_cron_job():
-    cron_notation = request.form.get('cron_notation')
-    try:
-        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
-            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        stdout = ssh_command(ssh, "crontab -l")
-        stdout[-1] = generate_cronjob(cron_notation, os.environ.get('TIME_AFTER_START_UP'), 60)
-    except ErrorInCommandOutput as e:
-        return Response(f"{messages['error_in_command']} : {e}", status=500)
-    except Exception as e:
-        return Response(f"{messages['something_went_wrong_while_connecting_to_raspberry_and_cronjob']} : {e}", status=500)
-
-    write_cronjob_file(stdout)
-
-    with SCPClient(ssh.get_transport()) as scp:
-        scp.put(os.environ.get("NAME_FILE_CRONJOB"),
-                f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
-        scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
-
-    try:
-        ssh_command(
-            ssh, f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
-        ssh_command(ssh,
-                    f"dos2unix -n -q ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
-        ssh_command(ssh,
-                    f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
-    except ErrorInCommandOutput as e:
-        return Response(f"{messages['something_went_wrong_while_sending_cronjob']} : {e}", status=500)
-    ssh.close()
-
-    send_message(messages['cronjob_sent_to_raspberry'])
-    return redirect(url_for('status'), code=302)
-
-@app.route("/send_key", methods=['POST'])
-def send_key_to_nas():
-    try:
-        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
-        print(stdout)
-    except SSHException as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
-        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
-    except ErrorInCommandOutput as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
-        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
-
-    send_message(messages['public_key_sent_to_nas'])
-    return redirect(url_for('main_page'), code=302)
-
-
-@app.route("/send_key", methods=['GET'])
-def send_key_api():
-    try:
-        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
-        print(stdout)
-    except SSHException as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
-        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
-    except ErrorInCommandOutput as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
-        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
-
-    send_message(messages['public_key_sent_to_nas'])
-    return Response(f"{messages['public_key_sent_to_nas']}", status=200)
 
 
 @app.route("/generate", methods=['POST'])  # TODO REFACTOR
@@ -198,6 +131,97 @@ def generate():
 
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation)
 
+
+@app.route("/send_cron_job", methods=['POST'])
+def send_cron_job():
+    """
+    Summary : Send cronjob to raspberry pi
+    Method : POST
+    Data : cron_notation
+    route : /send_cron_job
+
+    """
+    cron_notation = request.form.get('cron_notation')
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, "crontab -l")
+        stdout[-1] = generate_cronjob(cron_notation, os.environ.get('TIME_AFTER_START_UP'), 60)
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['error_in_command']} : {e}", status=500)
+    except Exception as e:
+        return Response(f"{messages['something_went_wrong_while_connecting_to_raspberry_and_cronjob']} : {e}", status=500)
+
+    write_cronjob_file(stdout)
+
+    with SCPClient(ssh.get_transport()) as scp:
+        scp.put(os.environ.get("NAME_FILE_CRONJOB"),
+                f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
+        scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
+
+    try:
+        ssh_command(
+            ssh, f"chmod a+x ~/{os.environ.get('NAME_FOLDER')}/script.sh")
+        ssh_command(ssh,
+                    f"dos2unix -n -q ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')} ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted || echo \"Error while converting file with dos2unix\" >&2")
+        ssh_command(ssh,
+                    f"crontab < ~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}_converted")
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['something_went_wrong_while_sending_cronjob']} : {e}", status=500)
+    ssh.close()
+
+    send_message(messages['cronjob_sent_to_raspberry'])
+    return redirect(url_for('status'), code=302)
+
+
+@app.route("/send_key", methods=['POST'])
+def send_key_to_nas():
+    """
+    Summary : Send public key to nas
+    Method : POST
+    Data : None
+    route : /send_key
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        print(stdout)
+    except SSHException as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+
+    send_message(messages['public_key_sent_to_nas'])
+    return redirect(url_for('main_page'), code=302)
+
+
+@app.route("/send_key", methods=['GET'])
+def send_key_api():
+    """
+    Summary : Send public key to nas
+    Method : GET
+    Parameters : None
+    route : /send_key
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        print(stdout)
+    except SSHException as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+
+    send_message(messages['public_key_sent_to_nas'])
+    return Response(f"{messages['public_key_sent_to_nas']}", status=200)
+
+
 @app.route("/run_script", methods=['POST'])
 def run_script():
     """
@@ -231,6 +255,13 @@ def run_script():
 
 @app.route("/status", methods=['GET'])
 def status():
+    """
+    Summary : Get status of backup
+    Method : GET
+    Parameters : None
+    route : /status
+
+    """
     try:
         ssh = ssh_connection(os.environ.get("IP_NAS"), username=os.environ.get(
             "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
@@ -278,6 +309,13 @@ def status():
 
 @app.route("/start_nas", methods=['GET'])
 def start_nas_button():
+    """
+    Summary : Start NAS
+    Method : GET
+    Parameters : None
+    route : /start_nas
+
+    """
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
@@ -305,6 +343,13 @@ def start_nas_button():
 
 @app.route("/start_nas", methods=['POST'])
 def start_nas_api():
+    """
+    Summary : Start NAS
+    Method : POST
+    Data : None
+    route : /start_nas
+
+    """
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
@@ -326,6 +371,13 @@ def start_nas_api():
 
 @app.route("/send_telegram_message", methods=['GET'])
 def send_telegram_message():
+    """
+    Summary : Send message to telegram
+    Method : GET
+    Parameters : message
+    route : /send_telegram_message
+
+    """
     message = request.args.get('message')
     url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
 
