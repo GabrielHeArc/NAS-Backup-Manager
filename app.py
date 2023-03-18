@@ -111,8 +111,25 @@ def send_cron_job():
     send_message(messages['cronjob_sent_to_raspberry'])
     return redirect(url_for('status'), code=302)
 
-@app.route("/send_key", methods=['GET'])
+@app.route("/send_key", methods=['POST'])
 def send_key_to_nas():
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        print(stdout)
+    except SSHException as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+
+    send_message(messages['public_key_sent_to_nas'])
+    return redirect(url_for('main_page'), code=302)
+
+
+@app.route("/send_key", methods=['GET'])
+def send_key_api():
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
