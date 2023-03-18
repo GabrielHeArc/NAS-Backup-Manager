@@ -1,6 +1,6 @@
 import datetime
 from flask import Flask, Response, render_template, redirect, url_for, request
-from paramiko import SSHClient, AutoAddPolicy, SSHException
+from paramiko import SSHException
 from scp import SCPClient
 from CustomException import ErrorInCommandOutput
 import app
