@@ -8,5 +8,5 @@ pip install --upgrade pip &&
 pip install -r requirements.txt &&
 sudo systemctl restart nginx &&
 sudo systemctl restart nginx.service &&
-sudo systemctl restart NAS-Backup-Manager.service && \
+sudo systemctl restart NBM.service && \
 echo "Deployed successfully!" || echo "Deploy failed!"
