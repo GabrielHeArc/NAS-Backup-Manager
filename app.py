@@ -185,7 +185,7 @@ def send_key_to_nas():
     """
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_SEND_KEY"))
         print(stdout)
     except SSHException as e:
         send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
@@ -209,7 +209,7 @@ def send_key_api():
     """
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        stdout = ssh_command(ssh, f"/home/gabriel-pi/Documents/scripts_system/sendKeyToNas.sh")
+        stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_SEND_KEY"))
         print(stdout)
     except SSHException as e:
         send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
