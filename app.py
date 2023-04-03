@@ -154,10 +154,13 @@ def send_cron_job():
 
     write_cronjob_file(stdout)
 
-    with SCPClient(ssh.get_transport()) as scp:
-        scp.put(os.environ.get("NAME_FILE_CRONJOB"),
-                f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
-        scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
+    try:
+        with SCPClient(ssh.get_transport()) as scp:
+            scp.put(os.environ.get("NAME_FILE_CRONJOB"),
+                    f"~/{os.environ.get('NAME_FOLDER')}/{os.environ.get('NAME_FILE_CRONJOB')}")
+            scp.put("script.sh", f"~/{os.environ.get('NAME_FOLDER')}")
+    except Exception as e:
+        return Response(f"{messages['something_went_wrong_while_transfering_cronjob']} : {e}", status=500)
 
     try:
         ssh_command(
