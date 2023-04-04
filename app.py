@@ -194,8 +194,8 @@ def send_key_to_nas():
         send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
         return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
     except ErrorInCommandOutput as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
-        return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
+        send_message(f"{messages['error_in_command_while_sending_public_key']} : {e}")
+        return Response(f"{messages['error_in_command_while_sending_public_key']} : {e}", status=500)
 
     send_message(messages['public_key_sent_to_nas'])
     return redirect(url_for('main_page'), code=302)
