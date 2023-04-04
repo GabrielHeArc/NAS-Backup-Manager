@@ -3,6 +3,7 @@
 git checkout . &&
 git checkout main &&
 git pull &&
+sudo chmod 777 config.txt && 
 source .venv/bin/activate &&
 pip install --upgrade pip &&
 pip install -r requirements.txt &&
