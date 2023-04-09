@@ -311,7 +311,7 @@ def status():
 
 
 @app.route("/start_nas", methods=['GET'])
-def start_nas_button():
+def start_nas_api():
     """
     Summary : Start NAS
     Method : GET
@@ -343,10 +343,11 @@ def start_nas_button():
 
     send_message(messages['nas_is_started'])
 
-    return redirect(url_for('main_page'), code=302)
+    return Response(messages['nas_is_started'], status=200)
+
 
 @app.route("/start_nas", methods=['POST'])
-def start_nas_api():
+def start_nas_button():
     """
     Summary : Start NAS
     Method : POST
@@ -355,20 +356,28 @@ def start_nas_api():
 
     """
     try:
+        send_message(f"{messages['testing_nas_startup']}")
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
         ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
     except ErrorInCommandOutput as e:
-        send_message(messages['nas_is_not_started'])
-        return Response(f"Error in the command : {e}", status=500)
+        send_message(f"{messages['nas_is_not_started']} {messages['trying_to_start_nas']}")
+        ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
+        try:
+            ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_AFTER')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        except ErrorInCommandOutput as e:
+            send_message(messages['nas_failed_to_start'])
+            return Response(f"{messages['nas_failed_to_start']} : Error => {e}", status=500)
+        except SSHException:
+            send_message(messages['error_while_checking_nas_state'])
+            return Response("Can't connect to Raspberry", status=500)
     except SSHException:
-        send_message(messages['nas_is_not_started'])
+        send_message(messages['error_while_checking_nas_state'])
         return Response("Can't connect to Raspberry", status=500)
     finally:
         ssh.close()
 
-    send_message(messages['nas_is_starting'])
+    send_message(messages['nas_is_started'])
 
     return redirect(url_for('main_page'), code=302)
 
