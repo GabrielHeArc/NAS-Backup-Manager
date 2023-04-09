@@ -153,8 +153,9 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
     process_started = "process_started"
 
     cronjob = ""
-    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', load_config()[process_started])} "
-    cronjob += F"{cron_notation} curl -sSf {create_curl_string('start_nas')} "
+    cronjob += F"{cron_notation} "
+    cronjob += F" curl -sSf {create_curl_string('send_telegram_message', load_config()[process_started])} "
+    cronjob += F"&& curl -sSf {create_curl_string('start_nas')} "
     cronjob += F"&& sleep {sleep_1} "
     cronjob += f"&& curl -sSf {create_curl_string('send_key')} "
     cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_start_in_one_minute])} "
