@@ -7,9 +7,11 @@ import app
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
+import logging
 
 from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
 
+logging.basicConfig(filename='record.log', level=logging.DEBUG)
 app = Flask(__name__)
 load_dotenv(find_dotenv())
 messages = load_config()
@@ -265,6 +267,8 @@ def status():
     route : /status
 
     """
+
+    app.logger.info("Getting status of backup")
     try:
         ssh = ssh_connection(os.environ.get("IP_NAS"), username=os.environ.get(
             "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
