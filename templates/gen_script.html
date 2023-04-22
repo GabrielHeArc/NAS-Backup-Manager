@@ -15,8 +15,13 @@
         <form method="POST" action="{{ url_for('run_script') }}">
             <input type="submit" value="Send command" class="m-10 text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
         </form>
+    {% else %}
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+            <strong class="font-bold">Error !</strong>
+            <span class="block sm:inline">Script is not started</span>
+        </div>
     {% endif %}
-    
+
     <h2 class="text-xl font-bold">Cron job : </h2>
 
     <div class="border border-primary my-3 px-10 py-10">
