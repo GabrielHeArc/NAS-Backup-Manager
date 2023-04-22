@@ -7,11 +7,9 @@ import app
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
-import logging
 
 from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
 
-logging.basicConfig(filename='record.log', level=logging.DEBUG)
 app = Flask(__name__)
 load_dotenv(find_dotenv())
 messages = load_config()
@@ -99,39 +97,46 @@ def generate():
     with open('script.sh', "w") as f:
         f.write(script)
 
-    try:
-        free_space = get_free_space_on_disk()
-    except SSHException as e:
-        return Response(f"{messages['Error_while_checking_free_space_on_disk']} : {e}", status=500)
-    except ErrorInCommandOutput as e:
-        return Response(f"{messages['Error_while_checking_free_space_on_disk']} {e}", status=500)
-    except Exception as e:
-        return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)
+    # ternary condition
+    started = True if test_startup().status_code == 200 else False
 
-    try:
-        disk_usage = get_disk_usage_for_folder_list(folders)
-    except SSHException as e:
-        return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)
-    except ErrorInCommandOutput as e:
-        return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)
-    except Exception as e:
-        return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)
+    if (started):
+        try:
+            free_space = get_free_space_on_disk()
+        except SSHException as e:
+            return Response(f"{messages['Error_while_checking_free_space_on_disk']} : {e}", status=500)
+        except ErrorInCommandOutput as e:
+            return Response(f"{messages['Error_while_checking_free_space_on_disk']} {e}", status=500)
+        except Exception as e:
+            return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)
 
-    try:
-        free_space = int(free_space)
-        disk_usage = int(disk_usage)
-    except Exception as e:
-        return Response(f"Error while converting free space and disk usage to int : {e}", status=500)
+        try:
+            disk_usage = get_disk_usage_for_folder_list(folders)
+        except SSHException as e:
+            return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)
+        except ErrorInCommandOutput as e:
+            return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)
+        except Exception as e:
+            return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)
 
-    try:
-        if free_space >= disk_usage:
-            pass
-        else:
-            raise Exception("Not enough space on disk")
-    except Exception:
-        return render_template('memory_error.html')
+        try:
+            free_space = int(free_space)
+            disk_usage = int(disk_usage)
+        except Exception as e:
+            return Response(f"Error while converting free space and disk usage to int : {e}", status=500)
 
-    return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation)
+        try:
+            if free_space >= disk_usage:
+                pass
+            else:
+                raise Exception("Not enough space on disk")
+        except Exception:
+            return render_template('memory_error.html')
+    else:
+        pass
+
+
+    return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation, started=started)
 
 
 @app.route("/send_cron_job", methods=['POST'])
@@ -175,7 +180,7 @@ def send_cron_job():
         return Response(f"{messages['something_went_wrong_while_sending_cronjob']} : {e}", status=500)
     ssh.close()
 
-    send_message(messages['cronjob_sent_to_raspberry'])
+    send_message(f"{messages['cronjob_sent_to_raspberry']} : {cron_notation}")
     return redirect(url_for('status'), code=302)
 
 
@@ -346,7 +351,6 @@ def start_nas_api():
         ssh.close()
 
     send_message(messages['nas_is_started'])
-
     return Response(messages['nas_is_started'], status=200)
 
 
@@ -360,30 +364,46 @@ def start_nas_button():
 
     """
     try:
-        send_message(f"{messages['testing_nas_startup']}")
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
-    except ErrorInCommandOutput as e:
-        send_message(f"{messages['nas_is_not_started']} {messages['trying_to_start_nas']}")
         ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
-        try:
-            ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_AFTER')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
-        except ErrorInCommandOutput as e:
-            send_message(messages['nas_failed_to_start'])
-            return Response(f"{messages['nas_failed_to_start']} : Error => {e}", status=500)
-        except SSHException:
-            send_message(messages['error_while_checking_nas_state'])
-            return Response("Can't connect to Raspberry", status=500)
+        send_message(messages['wakeonlan_command_sent'])
+    except ErrorInCommandOutput as e:
+        send_message(messages['error_while_starting_nas'])
+        return Response(messages['error_while_starting_nas'], status=500)
     except SSHException:
-        send_message(messages['error_while_checking_nas_state'])
-        return Response("Can't connect to Raspberry", status=500)
+        send_message(messages['can_connect_to_raspberry_while_starting_nas'])
+        return Response(messages['can_connect_to_raspberry_while_starting_nas'], status=500)
     finally:
         ssh.close()
 
     send_message(messages['nas_is_started'])
 
     return redirect(url_for('main_page'), code=302)
+
+@app.route("/test_startup", methods=['GET'])
+def test_startup():
+    """
+    Summary : Test if NAS is started
+    Method : GET
+    Parameters : None
+    route : /test_startup
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+    except ErrorInCommandOutput as e:
+        send_message(messages['nas_is_not_started'])
+        return Response(f"{messages['nas_is_not_started']} : Error => {e}", status=500)
+    except SSHException:
+        send_message(messages['can_connect_to_raspberry_while_checking_nas_state'])
+        return Response(messages['can_connect_to_raspberry_while_checking_nas_state'], status=500)
+    finally:
+        ssh.close()
+
+    return Response(messages['nas_is_started'], status=200)
 
 
 @app.route("/send_telegram_message", methods=['GET'])
