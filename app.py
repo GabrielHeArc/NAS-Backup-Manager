@@ -181,7 +181,11 @@ def send_cron_job():
     ssh.close()
 
     send_message(f"{messages['cronjob_sent_to_raspberry']} : {cron_notation}")
-    return redirect(url_for('status'), code=302)
+
+    if (test_startup().status_code == 200):
+        return redirect(url_for('status'), code=302)
+    else:
+        return redirect(url_for('main_page'), code=302)
 
 
 @app.route("/send_key", methods=['POST'])
