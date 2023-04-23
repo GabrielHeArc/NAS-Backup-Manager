@@ -150,15 +150,29 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
 
     """
     backup_start_in_one_minute = "backup_start_in_one_minute"
-    process_started = "process_started"
+    backup_process_started = "backup_process_started"
     nas_failed_to_start = "nas_failed_to_start"
     nas_failed_to_start_stopping_process = "nas_failed_to_start_stopping_process"
+    nas_failed_to_start_backup_aborted = "nas_failed_to_start_backup_aborted"
+
+
+    """
+    curl http://192.168.0.200/send_telegram_message?message=Process+started
+    && curl -sSf http://192.168.0.200/test_startup
+    && (echo "START NAS" > ~/cronlog; ping -c 3 192.168.0.52; sleep 10; curl -sSf http://192.168.0.200/test_startup || curl -sSf http://192.168.0.200/send_telegram_message?message=Start+failed+Process+aborted+started;exit 1)
+    && sleep 10
+    && curl -sSf http://192.168.0.200/send_key
+    && curl -sSf http://192.168.0.200/send_telegram_message?message=Backup+will+start+in+1+minute
+    && sleep 10
+    && echo "START BACKUP" >> ~/cronlog
+    """
 
     cronjob = ""
     cronjob += F"{cron_notation} "
-    cronjob += F" curl -sSf {create_curl_string('send_telegram_message', load_config()[process_started])} "
+    cronjob += F" curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_process_started])} "
     cronjob += F"&& curl -sSf {create_curl_string('test_startup')} "
-    cronjob += F"|| (curl -sSf {create_curl_string('start_nas')}; sleep 60; curl -sSf {create_curl_string('test_startup')} || (curl -sSf {create_curl_string('send_telegram_message', load_config()[nas_failed_to_start_stopping_process])}; exit 1)) "
+    cronjob += F"|| (curl -sSf {create_curl_string('start_nas')}; sleep {os.environ.get('TIME_AFTER_START_UP')}; curl -sSf {create_curl_string('test_startup')} " # WARNING This line and line below are in same instruction with parenthesis
+    cronjob += F"|| (curl -sSf {create_curl_string('send_telegram_message', load_config()[nas_failed_to_start_backup_aborted])};exit 1)) "
     cronjob += F"&& sleep {sleep_1} "
     cronjob += f"&& curl -sSf {create_curl_string('send_key')} "
     cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_start_in_one_minute])} "
