@@ -354,8 +354,8 @@ def start_nas_api():
     finally:
         ssh.close()
 
-    send_message(messages['nas_is_started'])
-    return Response(messages['nas_is_started'], status=200)
+    send_message(messages['wakeonlan_command_sent_to_raspberry'])
+    return Response(messages['wakeonlan_command_sent_to_raspberry'], status=200)
 
 
 @app.route("/start_nas", methods=['POST'])
