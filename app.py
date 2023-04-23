@@ -407,6 +407,7 @@ def test_startup():
     finally:
         ssh.close()
 
+    send_message(messages['nas_is_started'])
     return Response(messages['nas_is_started'], status=200)
 
 
