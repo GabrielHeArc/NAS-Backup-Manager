@@ -183,7 +183,7 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
     return cronjob
 
 
-def generate_script(folders):
+def generate_script(folders, name_folder_backup):
     """
     Summary : Create script to execute on NAS
     :param folders: list of folders to backup
@@ -199,25 +199,25 @@ def generate_script(folders):
     unknown_error = "unknown_error"
     backup_completed = "backup_completed"
 
-    script += f"mkdir -p /mnt/USB/USB1_c1/{date} && "
+    script += f"mkdir -p /mnt/USB/USB1_c1/{name_folder_backup} && "
     for folder in folders:
-        script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
-        script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{date}\" "
+        script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{name_folder_backup}\" "
         # script += "|| { "
         # script += f"echo \"{load_config()[error_while_backing_up_folder]} {folder.strip()} at start\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
         script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} "
         # script += "}; "
-        script += f"&& echo \"{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+        script += f"&& echo \"{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[end_backup_for_folder]} {folder.strip()}')} "
         # script += "|| {"
         # script += f"echo \"{load_config()[error_while_backing_up_folder]} {folder.strip()} at end\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
         script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} && "
         # script += "} "
 
-    script += f"echo \"{load_config()[backup_completed]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
+    script += f"echo \"{load_config()[backup_completed]}\">> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
     script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[backup_completed]}')} "
-    script += f"|| echo \"{load_config()[unknown_error]}\">> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" & "
+    script += f"|| echo \"{load_config()[unknown_error]}\">> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" & "
 
     return script
 

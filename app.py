@@ -93,7 +93,7 @@ def generate():
         request.form.getlist('date_and_time'))
     cron_notation = convert_cron_notation(date_string)
 
-    script = generate_script(folders)
+    script = generate_script(folders, name_folder_backup=date_string)
     with open('script.sh', "w") as f:
         f.write(script)
 
