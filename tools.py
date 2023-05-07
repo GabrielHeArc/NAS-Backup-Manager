@@ -191,7 +191,7 @@ def generate_script(folders, name_folder_backup):
 
     """
     script = ""
-    date = datetime.datetime.now().date()
+    # date = datetime.datetime.now().date()
 
     error_while_backing_up_folder = "error_while_backing_up_folder"
     start_backup_for_folder = "start_backup_for_folder"
@@ -199,7 +199,7 @@ def generate_script(folders, name_folder_backup):
     unknown_error = "unknown_error"
     backup_completed = "backup_completed"
 
-    script += f"mkdir -p /mnt/USB/USB1_c1/{name_folder_backup} && "
+    script += f"mkdir -p \"/mnt/USB/USB1_c1/{name_folder_backup}\" && "
     for folder in folders:
         script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
