@@ -371,7 +371,7 @@ def start_nas_button():
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
-        send_message(messages['wakeonlan_command_sent'])
+        send_message(messages['wakeonlan_command_sent_to_raspberry'])
     except ErrorInCommandOutput as e:
         send_message(messages['error_while_starting_nas'])
         return Response(messages['error_while_starting_nas'], status=500)
