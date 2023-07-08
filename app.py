@@ -348,6 +348,7 @@ def start_nas_api():
         except SSHException:
             send_message(messages['error_while_checking_nas_state'])
             return Response("Can't connect to Raspberry", status=500)
+        ssh_command(ssh, f"curl -sSf {create_curl_string('send_key')} "")
     except SSHException:
         send_message(messages['error_while_checking_nas_state'])
         return Response("Can't connect to Raspberry", status=500)
