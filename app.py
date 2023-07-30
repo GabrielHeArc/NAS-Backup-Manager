@@ -8,7 +8,7 @@ import os
 from dotenv import load_dotenv, find_dotenv
 import requests
 
-from tools import get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
+from tools import create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
 
 app = Flask(__name__)
 load_dotenv(find_dotenv())
@@ -430,7 +430,33 @@ def send_telegram_message():
         return Response(status=500)
 
 
-@app.route("/shutdown_nas", methods=['GET'])
+@app.route("/shutdown_nas", methods=['POST'])
+def shutdown_nas_button():
+    """
+    Summary : Shutdown NAS
+    Method : GET
+    Parameters : None
+    route : /shutdown_nas
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh_command(ssh, "halt")
+    except ErrorInCommandOutput as e:
+        send_message(messages['error_while_shutting_down_nas'])
+        return Response(messages['error_while_shutting_down_nas'], status=500)
+    except SSHException:
+        send_message(messages['can_connect_to_raspberry_while_shutting_down_nas'])
+        return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
+    finally:
+        ssh.close()
+
+    send_message(messages['shutdown_command_sent_to_raspberry'])
+    return Response(messages['shutdown_command_sent_to_raspberry'], status=200)
+
+
+@app.route("/shutdown_nas_api", methods=['GET'])
 def shutdown_nas():
     """
     Summary : Shutdown NAS
