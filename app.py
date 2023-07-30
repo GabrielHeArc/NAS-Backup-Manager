@@ -410,7 +410,6 @@ def test_startup():
     send_message(messages['nas_is_started'])
     return Response(messages['nas_is_started'], status=200)
 
-
 @app.route("/send_telegram_message", methods=['GET'])
 def send_telegram_message():
     """
@@ -428,6 +427,32 @@ def send_telegram_message():
         return Response(status=200)
     else:
         return Response(status=500)
+
+
+@app.route("/shutdown_nas", methods=['GET'])
+def shutdown_nas():
+    """
+    Summary : Shutdown NAS
+    Method : GET
+    Parameters : None
+    route : /shutdown_nas
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh_command(ssh, "halt")
+    except ErrorInCommandOutput as e:
+        send_message(messages['error_while_shutting_down_nas'])
+        return Response(messages['error_while_shutting_down_nas'], status=500)
+    except SSHException:
+        send_message(messages['can_connect_to_raspberry_while_shutting_down_nas'])
+        return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
+    finally:
+        ssh.close()
+
+    send_message(messages['shutdown_command_sent_to_raspberry'])
+    return Response(messages['shutdown_command_sent_to_raspberry'], status=200)
 
 
 if __name__ == '__main__':
