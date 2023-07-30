@@ -386,6 +386,7 @@ def start_nas_button():
 
     return redirect(url_for('main_page'), code=302)
 
+
 @app.route("/test_startup", methods=['GET'])
 def test_startup():
     """
@@ -410,6 +411,7 @@ def test_startup():
 
     send_message(messages['nas_is_started'])
     return Response(messages['nas_is_started'], status=200)
+
 
 @app.route("/send_telegram_message", methods=['GET'])
 def send_telegram_message():
