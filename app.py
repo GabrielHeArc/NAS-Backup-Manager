@@ -444,7 +444,7 @@ def shutdown_nas_button():
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh_command(ssh, "halt")
+        ssh_command(ssh, "sudo halt")
     except ErrorInCommandOutput as e:
         send_message(messages['error_while_shutting_down_nas'])
         return Response(messages['error_while_shutting_down_nas'], status=500)
@@ -470,7 +470,7 @@ def shutdown_nas():
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh_command(ssh, "halt")
+        ssh_command(ssh, "sudo halt")
     except ErrorInCommandOutput as e:
         send_message(f"{messages['error_while_shutting_down_nas']}: {e}")
         return Response(f"{messages['error_while_shutting_down_nas']}: {e}", status=500)
