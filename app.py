@@ -472,8 +472,8 @@ def shutdown_nas():
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         ssh_command(ssh, "halt")
     except ErrorInCommandOutput as e:
-        send_message(messages['error_while_shutting_down_nas'])
-        return Response(messages['error_while_shutting_down_nas'], status=500)
+        send_message(f"{messages['error_while_shutting_down_nas']}: {e}")
+        return Response(f"{messages['error_while_shutting_down_nas']}: {e}", status=500)
     except SSHException:
         send_message(messages['can_connect_to_raspberry_while_shutting_down_nas'])
         return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
