@@ -7,12 +7,17 @@ import app
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
+from apscheduler.schedulers.background import BackgroundScheduler
+from chatbot import run_bot
 
 from tools import create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
 
 app = Flask(__name__)
 load_dotenv(find_dotenv())
 messages = load_config()
+
+scheduler = BackgroundScheduler(daemon=True)
+scheduler.start()
 
 
 @app.route("/")
@@ -423,7 +428,7 @@ def send_telegram_message():
 
     """
     message = request.args.get('message')
-    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
+    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_RPI_NOTIFIER_BOT')}/sendMessage?chat_id={os.environ.get('CHAT_ID_RPI_NOTIFIER_BOT')}&text={message}"
 
     response = requests.get(url).json()
     if response['ok']:
@@ -484,5 +489,19 @@ def shutdown_nas():
     return Response(messages['shutdown_command_sent_to_raspberry'], status=200)
 
 
+@app.route("/start_chatbot", methods=['GET'])
+def start_chatbot():
+    scheduler.add_job(run_bot, 'interval', seconds=5, id='run_bot')
+    print("Starting chat bot")
+    return Response(status=200)
+
+
+@app.route("/stop_chatbot", methods=['GET'])
+def stop_task():
+    scheduler.remove_job('run_bot')
+    print("Stopping chat bot")
+    return Response(status=200)
+
+
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=os.environ.get('FLASK_DEBUG'))
+    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=os.environ.get('FLASK_DEBUG'))  # type: ignore
