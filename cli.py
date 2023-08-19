@@ -1,5 +1,3 @@
-
-
 def register(app):
     @app.cli.group()
     def chat_bot():
