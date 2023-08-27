@@ -1,3 +1,4 @@
+import json
 import datetime
 import os
 from paramiko import SSHClient, AutoAddPolicy, SSHException
@@ -61,14 +62,14 @@ def write_cronjob_file(file):
             f.write(line)
 
 
-def send_message(message):
+def send_message(message, canal="rpi-notifier"):
     """
     Summary : Send message to telegram
     :param message: message to send
     :return: True if message is sent, False if not
     """
     url = f"http://{os.environ.get('IP_HOST')}/send_telegram_message"
-    params = {"message": message}
+    params = {"message": message, "canal": canal}
     encoded_params = urllib.parse.urlencode(params)
     encoded_url = url + '?' + encoded_params
     response = requests.get(encoded_url)  # this sends the message
@@ -287,3 +288,13 @@ def create_temp_folder():
             ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
     except Exception:
         raise Exception("Can't connect to raspberry pi")
+
+
+def get_channel(channel_name="rpi-notifier"):
+    """
+    Summary : Read json file
+    :return: dict => with all data from json file
+    """
+    with open("telegram_bot_manager.json", "r") as f:
+        data = json.load(f)
+    return data[channel_name]

@@ -9,10 +9,12 @@ from dotenv import load_dotenv, find_dotenv
 import requests
 from apscheduler.schedulers.background import BackgroundScheduler
 from chatbot import run_bot
-
-from tools import create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
+from cli import chatbot_cli
+from tools import create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file, get_channel
 
 app = Flask(__name__)
+app.cli.add_command(chatbot_cli)
+
 load_dotenv(find_dotenv())
 messages = load_config()
 
@@ -441,7 +443,11 @@ def send_telegram_message():
 
     """
     message = request.args.get('message')
-    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_RPI_NOTIFIER_BOT')}/sendMessage?chat_id={os.environ.get('CHAT_ID_RPI_NOTIFIER_BOT')}&text={message}"
+    canal = request.args.get('canal', default="rpi-notifier")
+
+    TOKEN = get_channel(canal)
+
+    url = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/sendMessage?chat_id={os.environ.get('CHAT_ID')}&text={message}"
 
     response = requests.get(url).json()
     if response['ok']:
@@ -477,8 +483,8 @@ def shutdown_nas_button():
     return Response(messages['shutdown_command_sent_to_raspberry'], status=200)
 
 
-@app.route("/shutdown_nas_api", methods=['GET'])
-def shutdown_nas():
+@app.route("/shutdown_nas", methods=['GET'])
+def shutdown_nas_api():
     """
     Summary : Shutdown NAS
     Method : GET
@@ -507,15 +513,15 @@ def shutdown_nas():
 @app.route("/start_chatbot", methods=['GET'])
 def start_chatbot():
     scheduler.add_job(run_bot, 'interval', seconds=5, id='run_bot')
-    print("Starting chat bot")
-    return Response(status=200)
+    send_message(messages['chatbot_started'], canal="chatbot")
+    return redirect(url_for('main_page'), code=302)
 
 
 @app.route("/stop_chatbot", methods=['GET'])
-def stop_task():
+def stop_chatbot():
     scheduler.remove_job('run_bot')
-    print("Stopping chat bot")
-    return Response(status=200)
+    send_message(messages['chatbot_stopped'], canal="chatbot")
+    return redirect(url_for('main_page'), code=302)
 
 
 if __name__ == '__main__':

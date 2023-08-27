@@ -1,16 +1,23 @@
-def register(app):
-    @app.cli.group()
-    def chat_bot():
-        """Chat bot commands."""
-        pass
+from flask.cli import AppGroup
+import requests
+import os
+from tools import send_message, load_config
 
-    @chat_bot.command()
-    def start():
-        """Start chat bot."""
+chatbot_cli = AppGroup("chatbot", help="Chatbot CLI group.")
 
-        chat_bot.start()
+@chatbot_cli.command("start")
+def start():
+    chatbot_started = "chatbot_started"
+    """Start chat bot."""
+    requests.get(f"http://{os.environ.get('IP_HOST')}/start_chatbot")
+    send_message(load_config()[chatbot_started], canal="chatbot")
+    print("STARTING CHAT BOT...")
 
-    @chat_bot.command()
-    def stop():
-        """Stop chat bot."""
-        chat_bot.stop()
+
+@chatbot_cli.command("stop")
+def start():
+    chatbot_stopped = "chatbot_stopped"
+    """Stop chat bot."""
+    requests.get(f"http://{os.environ.get('IP_HOST')}/stop_chatbot")
+    send_message(load_config()[chatbot_stopped], canal="chatbot")
+    print("STOPPING CHAT BOT...")
