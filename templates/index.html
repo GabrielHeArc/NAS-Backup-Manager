@@ -9,6 +9,11 @@
             Status backup
         </button>
     </a>
+    <form method="POST" action="{{ url_for('backup_pi') }}">
+        <input type="submit" value="Backup Rasp Pi"
+            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
+        </button>
+    </form>
     <form method="POST" action="{{ url_for('send_key_to_nas') }}">
         <input type="submit" value="Send key to NAS"
             class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
@@ -16,12 +21,12 @@
     </form>
     <form method="POST" action="{{ url_for('start_nas_button') }}">
         <input type="submit" value="Start NAS"
-            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
+            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-green-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
         </button>
     </form>
     <form method="POST" action="{{ url_for('shutdown_nas_button') }}">
         <input type="submit" value="Stop NAS"
-            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
+            class="py-2 px-3 w-30 text-sm font-medium text-center text-white bg-red-600 rounded-lg hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">
         </button>
     </form>
     <form method="GET" action="{{ url_for('start_chatbot') }}">

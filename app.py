@@ -250,6 +250,60 @@ def send_key_api():
     return Response(f"{messages['public_key_sent_to_nas']}", status=200)
 
 
+@app.route("/backup_pi", methods=['GET'])
+def backup_pi_api():
+    """
+    Summary : Start backup of raspberry pi
+    Method : GET
+    Parameters : None
+    route : /backup_pi
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_BACKUP_PI"))
+        print(stdout)
+    except SSHException as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+
+    send_message(messages['starting_backup_pi'])
+    return Response(f"{messages['starting_backup_pi']}", status=200)
+
+
+@app.route("/backup_pi", methods=['POST'])
+def backup_pi():
+    """
+    Summary : Start backup of raspberry pi
+    Method : POST
+    Data : None
+    route : /backup_pi
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_BACKUP_PI"))
+        print(stdout)
+    except SSHException as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+
+    send_message(messages['starting_backup_pi'])
+    return redirect(url_for('main_page'), code=302)
+
+
 @app.route("/run_script", methods=['POST'])
 def run_script():
     """
@@ -503,8 +557,8 @@ def shutdown_nas_api():
         send_message(
             messages['can_connect_to_raspberry_while_shutting_down_nas'])
         return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
-    finally:
-        ssh.close()
+
+    ssh.close()
 
     send_message(messages['shutdown_command_sent_to_raspberry'])
     return Response(messages['shutdown_command_sent_to_raspberry'], status=200)
@@ -512,7 +566,7 @@ def shutdown_nas_api():
 
 @app.route("/start_chatbot", methods=['GET'])
 def start_chatbot():
-    scheduler.add_job(run_bot, 'interval', seconds=5, id='run_bot')
+    scheduler.add_job(run_bot, 'interval', seconds=60, id='run_bot', max_instances=4)
     send_message(messages['chatbot_started'], canal="chatbot")
     return redirect(url_for('main_page'), code=302)
 

@@ -14,8 +14,7 @@ def run_bot():
     """Run chat bot."""
     if get_message():
         response_message(get_message())
-        write_update_id(read_update_id()+1)
-    print("Running chat bot...")
+    # print("Running chat bot...") # DEBUG
 
 
 def post_request(url, payload, headers):
@@ -36,18 +35,19 @@ def read_update_id():
 
 
 def response_message(message):
-        with open('chatbot_command.json', 'r') as file:
-            data = json.load(file)
+    write_update_id(read_update_id()+1)
+    with open('chatbot_command.json', 'r') as file:
+        data = json.load(file)
 
-        for obj in data:
-            if obj.get("name").lower() == message.lower():
-                requests.get(f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
-                send_message(obj.get("message"), obj.get("channel"))
-                break
-            if message.lower() == "help":
-                for obj in data:
-                    send_message(obj.get("name"), "chatbot")
-                break
+    for obj in data:
+        if obj.get("name") == message.lower():
+            requests.get(f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
+            send_message(obj.get("message"), obj.get("channel"))
+            break
+        if message.lower() == "help":
+            for obj in data:
+                send_message(obj.get("name"), "chatbot")
+            break
 
 
 def get_message():

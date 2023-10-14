@@ -15,7 +15,7 @@ def start():
 
 
 @chatbot_cli.command("stop")
-def start():
+def stop():
     chatbot_stopped = "chatbot_stopped"
     """Stop chat bot."""
     requests.get(f"http://{os.environ.get('IP_HOST')}/stop_chatbot")

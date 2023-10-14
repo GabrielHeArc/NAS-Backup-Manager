@@ -19,5 +19,12 @@
         "action": "/shutdown_nas",
         "message": "Stop NAS command sent",
         "channel": "chatbot"
+    },
+    {
+        "name": "backup",
+        "command": "backup",
+        "action": "backup_pi",
+        "message": "Backup command sent",
+        "channel": "chatbot"
     }
 ]
