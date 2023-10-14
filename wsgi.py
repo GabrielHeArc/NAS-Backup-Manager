@@ -2,4 +2,5 @@ from app import app
 import os
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=os.environ.get("APP_PORT"), debug=False)
+    app.run(host="0.0.0.0", port=os.environ.get(
+        "APP_PORT"), debug=False)  # type: ignore

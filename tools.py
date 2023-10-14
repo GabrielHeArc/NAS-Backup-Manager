@@ -1,12 +1,13 @@
+import json
 import datetime
 import os
 from paramiko import SSHClient, AutoAddPolicy, SSHException
 import requests
-from scp import SCPClient
 from configparser import ConfigParser
 import urllib.parse
 
 from CustomException import ErrorInCommandOutput
+
 
 def load_config():
     """
@@ -56,19 +57,19 @@ def write_cronjob_file(file):
     :param file: cronjob file
     return: None
     """
-    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:
+    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:  # type: ignore
         for line in file:
             f.write(line)
 
 
-def send_message(message):
+def send_message(message, canal="rpi-notifier"):
     """
     Summary : Send message to telegram
     :param message: message to send
     :return: True if message is sent, False if not
     """
     url = f"http://{os.environ.get('IP_HOST')}/send_telegram_message"
-    params = {"message": message}
+    params = {"message": message, "canal": canal}
     encoded_params = urllib.parse.urlencode(params)
     encoded_url = url + '?' + encoded_params
     response = requests.get(encoded_url)  # this sends the message
@@ -91,7 +92,8 @@ def get_folders():
 
 def convert_cron_notation(date_format):
     """
-    Summary : Convert date and time in format "yyyy-mm-dd HH:mm" to "mm HH dd MM *" for cronjob
+    Summary : Convert date and time in format
+    "yyyy-mm-dd HH:mm" to "mm HH dd MM *" for cronjob
     :param date_format: date and time in format "yyyy-mm-dd HH:mm"
     :return: date and time in format "mm HH dd MM *"
 
@@ -107,9 +109,11 @@ def convert_cron_notation(date_format):
 
 def parse_date_and_time(date_and_time):
     """
-    Summary : Convert date and time in format "yyyy-mm-dd HH:mm" to "dd of MMMM yyyy at HH:mm" and "yyyy-mm-dd HH:mm"
+    Summary : Convert date and time in format "yyyy-mm-dd HH:mm" to "dd of
+    MMMM yyyy at HH:mm" and "yyyy-mm-dd HH:mm"
     :param date_and_time: list of date and time
-    :return: tuple => with date and time in format "dd of MMMM yyyy at HH:mm" and date and time in format "yyyy-mm-dd HH:mm"
+    :return: tuple => with date and time in format "dd of MMMM yyyy at HH:mm"
+    and date and time in format "yyyy-mm-dd HH:mm"
 
     """
     date = date_and_time[0]
@@ -155,7 +159,6 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
     nas_failed_to_start_stopping_process = "nas_failed_to_start_stopping_process"
     nas_failed_to_start_backup_aborted = "nas_failed_to_start_backup_aborted"
 
-
     """
     curl http://192.168.0.200/send_telegram_message?message=Process+started
     && curl -sSf http://192.168.0.200/test_startup
@@ -171,7 +174,8 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
     cronjob += F"{cron_notation} "
     cronjob += F" curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_process_started])} "
     cronjob += F"&& curl -sSf {create_curl_string('test_startup')} "
-    cronjob += F"|| (curl -sSf {create_curl_string('start_nas')}; sleep {os.environ.get('TIME_AFTER_START_UP')}; curl -sSf {create_curl_string('test_startup')} " # WARNING This line and line below are in same instruction with parenthesis
+    # WARNING This line and line below are in same instruction with parenthesis
+    cronjob += F"|| (curl -sSf {create_curl_string('start_nas')}; sleep {os.environ.get('TIME_AFTER_START_UP')}; curl -sSf {create_curl_string('test_startup')} "
     cronjob += F"|| (curl -sSf {create_curl_string('send_telegram_message', load_config()[nas_failed_to_start_backup_aborted])};exit 1)) "
     cronjob += F"&& sleep {sleep_1} "
     cronjob += f"&& curl -sSf {create_curl_string('send_key')} "
@@ -204,22 +208,17 @@ def generate_script(folders, name_folder_backup):
         script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
         script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{name_folder_backup}\" "
-        # script += "|| { "
-        # script += f"echo \"{load_config()[error_while_backing_up_folder]} {folder.strip()} at start\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
         script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} "
-        # script += "}; "
         script += f"&& echo \"{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[end_backup_for_folder]} {folder.strip()}')} "
-        # script += "|| {"
-        # script += f"echo \"{load_config()[error_while_backing_up_folder]} {folder.strip()} at end\" >> \"/mnt/USB/USB1_c1/{date}/backup_history.txt\" "
         script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} && "
-        # script += "} "
 
     script += f"echo \"{load_config()[backup_completed]}\">> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
     script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[backup_completed]}')} "
     script += f"|| echo \"{load_config()[unknown_error]}\">> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" & "
 
     return script
+
 
 def get_free_space_on_disk():
     """
@@ -276,8 +275,20 @@ def create_temp_folder():
     try:
         with SSHClient() as ssh:
             ssh.set_missing_host_key_policy(AutoAddPolicy())
-            ssh.connect(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
-                "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+            ssh.connect(os.environ.get("IP_RASPBERRY"),  # type: ignore
+                        username=os.environ.get(
+                "USERNAME_RASPBERRY"),
+                        password=os.environ.get("PASSWORD_RASPBERRY"))
             ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
-    except:
+    except Exception:
         raise Exception("Can't connect to raspberry pi")
+
+
+def get_channel(channel_name="rpi-notifier"):
+    """
+    Summary : Read json file
+    :return: dict => with all data from json file
+    """
+    with open("telegram_bot_manager.json", "r") as f:
+        data = json.load(f)
+    return data[channel_name]

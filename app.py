@@ -7,12 +7,19 @@ import app
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
-
-from tools import create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file
+from apscheduler.schedulers.background import BackgroundScheduler
+from chatbot import run_bot
+from cli import chatbot_cli
+from tools import create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file, get_channel
 
 app = Flask(__name__)
+app.cli.add_command(chatbot_cli)
+
 load_dotenv(find_dotenv())
 messages = load_config()
+
+scheduler = BackgroundScheduler(daemon=True)
+scheduler.start()
 
 
 @app.route("/")
@@ -93,7 +100,8 @@ def generate():
         request.form.getlist('date_and_time'))
     cron_notation = convert_cron_notation(date_string)
 
-    script = generate_script(folders, name_folder_backup=request.form.getlist('date_and_time')[0])
+    script = generate_script(
+        folders, name_folder_backup=request.form.getlist('date_and_time')[0])
     with open('script.sh', "w") as f:
         f.write(script)
 
@@ -135,7 +143,6 @@ def generate():
     else:
         pass
 
-
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation, started=started)
 
 
@@ -153,7 +160,8 @@ def send_cron_job():
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         stdout = ssh_command(ssh, "crontab -l")
-        stdout[-1] = generate_cronjob(cron_notation, os.environ.get('TIME_AFTER_START_UP'), 60)
+        stdout[-1] = generate_cronjob(cron_notation,
+                                      os.environ.get('TIME_AFTER_START_UP'), 60)
     except ErrorInCommandOutput as e:
         return Response(f"{messages['error_in_command']} : {e}", status=500)
     except Exception as e:
@@ -198,14 +206,17 @@ def send_key_to_nas():
 
     """
     try:
-        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_SEND_KEY"))
         print(stdout)
     except SSHException as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
         return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
     except ErrorInCommandOutput as e:
-        send_message(f"{messages['error_in_command_while_sending_public_key']} : {e}")
+        send_message(
+            f"{messages['error_in_command_while_sending_public_key']} : {e}")
         return Response(f"{messages['error_in_command_while_sending_public_key']} : {e}", status=500)
 
     send_message(messages['public_key_sent_to_nas'])
@@ -222,18 +233,75 @@ def send_key_api():
 
     """
     try:
-        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get("USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_SEND_KEY"))
         print(stdout)
     except SSHException as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
         return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
     except ErrorInCommandOutput as e:
-        send_message(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}")
         return Response(f"{messages['raspberry_cant_connect_to_nas_while_sending_public_key']} : {e}", status=500)
 
     send_message(messages['public_key_sent_to_nas'])
     return Response(f"{messages['public_key_sent_to_nas']}", status=200)
+
+
+@app.route("/backup_pi", methods=['GET'])
+def backup_pi_api():
+    """
+    Summary : Start backup of raspberry pi
+    Method : GET
+    Parameters : None
+    route : /backup_pi
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_BACKUP_PI"))
+        print(stdout)
+    except SSHException as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+
+    send_message(messages['starting_backup_pi'])
+    return Response(f"{messages['starting_backup_pi']}", status=200)
+
+
+@app.route("/backup_pi", methods=['POST'])
+def backup_pi():
+    """
+    Summary : Start backup of raspberry pi
+    Method : POST
+    Data : None
+    route : /backup_pi
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_BACKUP_PI"))
+        print(stdout)
+    except SSHException as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_starting_backup_pi']} : {e}", status=500)
+
+    send_message(messages['starting_backup_pi'])
+    return redirect(url_for('main_page'), code=302)
 
 
 @app.route("/run_script", methods=['POST'])
@@ -286,7 +354,8 @@ def status():
 
     today_date = datetime.datetime.now().strftime("%Y-%m-%d")
     try:
-        stdout = ssh_command(ssh, f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt 2>/dev/null")
+        stdout = ssh_command(
+            ssh, f"cat /mnt/USB/USB1_c1/{today_date}/backup_history.txt 2>/dev/null")
     except ErrorInCommandOutput as e:
         return Response(f"Error in the command : {e}", status=500)
     except Exception as e:
@@ -336,12 +405,15 @@ def start_nas_api():
         send_message(f"{messages['testing_nas_startup']}")
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        ssh_command(
+            ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
     except ErrorInCommandOutput as e:
-        send_message(f"{messages['nas_is_not_started']} {messages['trying_to_start_nas']}")
+        send_message(
+            f"{messages['nas_is_not_started']} {messages['trying_to_start_nas']}")
         ssh_command(ssh, f"wakeonlan {os.environ.get('MAC_ADDRESS')}")
         try:
-            ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_AFTER')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+            ssh_command(
+                ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_AFTER')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
         except ErrorInCommandOutput as e:
             send_message(messages['nas_failed_to_start'])
             return Response(f"{messages['nas_failed_to_start']} : Error => {e}", status=500)
@@ -399,12 +471,14 @@ def test_startup():
     try:
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
-        ssh_command(ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+        ssh_command(
+            ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
     except ErrorInCommandOutput as e:
         send_message(messages['nas_is_not_started'])
         return Response(f"{messages['nas_is_not_started']} : Error => {e}", status=500)
     except SSHException:
-        send_message(messages['can_connect_to_raspberry_while_checking_nas_state'])
+        send_message(
+            messages['can_connect_to_raspberry_while_checking_nas_state'])
         return Response(messages['can_connect_to_raspberry_while_checking_nas_state'], status=500)
     finally:
         ssh.close()
@@ -423,7 +497,11 @@ def send_telegram_message():
 
     """
     message = request.args.get('message')
-    url = f"https://api.telegram.org/bot{os.environ.get('TOKEN_BOT_TELEGRAM')}/sendMessage?chat_id={os.environ.get('CHAT_ID_TELEGRAM')}&text={message}"
+    canal = request.args.get('canal', default="rpi-notifier")
+
+    TOKEN = get_channel(canal)
+
+    url = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/sendMessage?chat_id={os.environ.get('CHAT_ID')}&text={message}"
 
     response = requests.get(url).json()
     if response['ok']:
@@ -449,7 +527,8 @@ def shutdown_nas_button():
         send_message(messages['error_while_shutting_down_nas'])
         return Response(messages['error_while_shutting_down_nas'], status=500)
     except SSHException:
-        send_message(messages['can_connect_to_raspberry_while_shutting_down_nas'])
+        send_message(
+            messages['can_connect_to_raspberry_while_shutting_down_nas'])
         return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
     finally:
         ssh.close()
@@ -458,8 +537,8 @@ def shutdown_nas_button():
     return Response(messages['shutdown_command_sent_to_raspberry'], status=200)
 
 
-@app.route("/shutdown_nas_api", methods=['GET'])
-def shutdown_nas():
+@app.route("/shutdown_nas", methods=['GET'])
+def shutdown_nas_api():
     """
     Summary : Shutdown NAS
     Method : GET
@@ -475,14 +554,30 @@ def shutdown_nas():
         send_message(f"{messages['error_while_shutting_down_nas']}: {e}")
         return Response(f"{messages['error_while_shutting_down_nas']}: {e}", status=500)
     except SSHException:
-        send_message(messages['can_connect_to_raspberry_while_shutting_down_nas'])
+        send_message(
+            messages['can_connect_to_raspberry_while_shutting_down_nas'])
         return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
-    finally:
-        ssh.close()
+
+    ssh.close()
 
     send_message(messages['shutdown_command_sent_to_raspberry'])
     return Response(messages['shutdown_command_sent_to_raspberry'], status=200)
 
 
+@app.route("/start_chatbot", methods=['GET'])
+def start_chatbot():
+    scheduler.add_job(run_bot, 'interval', seconds=60, id='run_bot', max_instances=4)
+    send_message(messages['chatbot_started'], canal="chatbot")
+    return redirect(url_for('main_page'), code=302)
+
+
+@app.route("/stop_chatbot", methods=['GET'])
+def stop_chatbot():
+    scheduler.remove_job('run_bot')
+    send_message(messages['chatbot_stopped'], canal="chatbot")
+    return redirect(url_for('main_page'), code=302)
+
+
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"), debug=os.environ.get('FLASK_DEBUG'))
+    app.run(host='0.0.0.0', port=os.environ.get("APP_PORT"),
+            debug=os.environ.get('FLASK_DEBUG'))  # type: ignore
