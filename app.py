@@ -566,7 +566,7 @@ def shutdown_nas_api():
 
 @app.route("/start_chatbot", methods=['GET'])
 def start_chatbot():
-    scheduler.add_job(run_bot, 'interval', seconds=60, id='run_bot', max_instances=4)
+    scheduler.add_job(run_bot, 'interval', seconds=int(os.environ.get("TELEGRAM_REFRESH_TIME")), id='run_bot', max_instances=4)
     send_message(messages['chatbot_started'], canal="chatbot")
     return redirect(url_for('main_page'), code=302)
 
