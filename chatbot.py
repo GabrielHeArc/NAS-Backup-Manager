@@ -6,6 +6,7 @@ from tools import send_message, get_channel
 
 headers = {
     "accept": "application/json",
+    "User-Agent": "Telegram Bot SDK - (https://github.com/irazasyed/telegram-bot-sdk)",
     "content-type": "application/json"
 }
 
@@ -14,7 +15,7 @@ def run_bot():
     """Run chat bot."""
     if get_message():
         response_message(get_message())
-    # print("Running chat bot...") # DEBUG
+    # print("Running chat bot...")  # DEBUG
 
 
 def post_request(url, payload, headers):
@@ -41,7 +42,8 @@ def response_message(message):
 
     for obj in data:
         if obj.get("name") == message.lower():
-            requests.get(f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
+            requests.get(
+                f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
             send_message(obj.get("message"), obj.get("channel"))
             break
         if message.lower() == "help":
@@ -53,7 +55,14 @@ def response_message(message):
 def get_message():
     TOKEN = get_channel("chatbot")
     url_update = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/getUpdates"
-    return post_request(url_update, define_payload(read_update_id(), 0, 0), headers).json().get("result")[0].get("message").get("text") if post_request(url_update, define_payload(read_update_id(), 0, 0), headers).json().get("result") else None
+    response = requests.post(url_update, json=define_payload(
+        read_update_id(), None, None), headers=headers)
+    json_response = json.loads(response.text)
+
+    if not json_response["result"]:
+        return False
+
+    return json_response["result"][0]["message"]["text"]
 
 
 def write_update_id(update_id):

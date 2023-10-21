@@ -26,5 +26,12 @@
         "action": "backup_pi",
         "message": "Backup command sent",
         "channel": "chatbot"
+    },
+    {
+        "name": "test",
+        "command": "test",
+        "action": "",
+        "message": "Test bot",
+        "channel": "chatbot"
     }
 ]
