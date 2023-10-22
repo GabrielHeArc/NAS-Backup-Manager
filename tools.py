@@ -205,6 +205,7 @@ def generate_script(folders, name_folder_backup):
 
     script += f"mkdir -p \"/mnt/USB/USB1_c1/{name_folder_backup}\" && "
     for folder in folders:
+        script += f"curl -sSf 192.168.0.236:5000/get_space?folder={folder} && "
         script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
         script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{name_folder_backup}\" "
@@ -264,6 +265,29 @@ def get_disk_usage_for_folder_list(folder_list):
         size += int(value)
 
     return size
+
+
+def get_disk_usage_for_folder(folder):
+    """
+    Summary : Get disk usage for folder
+    :param folder: folder to get disk usage
+    :return: disk usage for folder
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
+            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
+
+        stdout = ssh_command(ssh, f"du -s /mnt/HD/HD_a2/{folder.strip()}")
+        size = stdout[0].split("\t")[0]
+    except ErrorInCommandOutput as e:
+        raise e
+    except SSHException as e:
+        raise e
+    except Exception as e:
+        raise e
+
+    return int(size)
 
 
 def create_temp_folder():

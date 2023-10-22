@@ -10,7 +10,11 @@ import requests
 from apscheduler.schedulers.background import BackgroundScheduler
 from chatbot import run_bot
 from cli import chatbot_cli
-from tools import create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script, get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message, generate_cronjob, ssh_connection, ssh_command, write_cronjob_file, get_channel
+from tools import (
+    create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script,
+    get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message,
+    generate_cronjob, ssh_connection, ssh_command, write_cronjob_file, get_channel, get_disk_usage_for_folder
+)
 
 app = Flask(__name__)
 app.cli.add_command(chatbot_cli)
@@ -108,42 +112,44 @@ def generate():
     # ternary condition
     started = True if test_startup().status_code == 200 else False
 
-    if (started):
-        try:
-            free_space = get_free_space_on_disk()
-        except SSHException as e:
-            return Response(f"{messages['Error_while_checking_free_space_on_disk']} : {e}", status=500)
-        except ErrorInCommandOutput as e:
-            return Response(f"{messages['Error_while_checking_free_space_on_disk']} {e}", status=500)
-        except Exception as e:
-            return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)
-
-        try:
-            disk_usage = get_disk_usage_for_folder_list(folders)
-        except SSHException as e:
-            return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)
-        except ErrorInCommandOutput as e:
-            return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)
-        except Exception as e:
-            return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)
-
-        try:
-            free_space = int(free_space)
-            disk_usage = int(disk_usage)
-        except Exception as e:
-            return Response(f"Error while converting free space and disk usage to int : {e}", status=500)
-
-        try:
-            if free_space >= disk_usage:
-                pass
-            else:
-                raise Exception("Not enough space on disk")
-        except Exception:
-            return render_template('memory_error.html')
-    else:
-        pass
-
     return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation, started=started)
+
+@app.route("/get_space", methods=['GET'])
+def get_space():
+    folder = request.args.get('folder')
+    try:
+        free_space = get_free_space_on_disk()
+    except SSHException as e:
+        return Response(f"{messages['Error_while_checking_free_space_on_disk']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        return Response(f"{messages['Error_while_checking_free_space_on_disk']} {e}", status=500)
+    except Exception as e:
+        return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)
+
+    try:
+        disk_usage = get_disk_usage_for_folder(folder)
+    except SSHException as e:
+        return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)
+    except Exception as e:
+        return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)
+
+    try:
+        free_space = int(free_space)
+        disk_usage = int(disk_usage)
+    except Exception as e:
+        return Response(f"Error while converting free space and disk usage to int : {e}", status=500)
+
+    try:
+        if free_space >= disk_usage:
+            send_message('Space OK')
+            return Response(status=200)
+        else:
+            raise Exception("Not enough space on disk")
+    except Exception:
+        send_message('Not enough space on disk')
+
 
 
 @app.route("/send_cron_job", methods=['POST'])
