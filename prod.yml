@@ -1,0 +1,22 @@
+version: '3.7'
+
+services:
+  flask:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+    ports:
+      - "80:80"
+    volumes:
+      - .:/app
+    environment:
+      - FLASK_ENV=production
+      - FLASK_APP=app.py
+
+  nginx:
+    build:
+      context: .
+      dockerfile: ./docker/prod/nginx/Dockerfile
+    image: nbm_prod_nginx
+    depends_on:
+      - flask
