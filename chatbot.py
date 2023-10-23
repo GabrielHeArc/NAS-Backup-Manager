@@ -57,7 +57,7 @@ def get_message():
     TOKEN = get_channel("chatbot")
     url_update = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/getUpdates"
     response = requests.post(url_update, json=define_payload(
-        read_update_id(), None, None), headers=headers)
+        read_update_id(), None, None), headers=headers) # type: ignore
     json_response = json.loads(response.text)
 
     if not json_response["result"]:

@@ -3,7 +3,6 @@ from flask import Flask, Response, render_template, redirect, url_for, request
 from paramiko import SSHException
 from scp import SCPClient
 from CustomException import ErrorInCommandOutput
-import app
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
@@ -11,9 +10,11 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from chatbot import run_bot
 from cli import chatbot_cli
 from tools import (
-    create_curl_string, get_folders, convert_cron_notation, parse_date_and_time, generate_script,
-    get_free_space_on_disk, get_disk_usage_for_folder_list, create_temp_folder, load_config, send_message,
-    generate_cronjob, ssh_connection, ssh_command, write_cronjob_file, get_channel, get_disk_usage_for_folder
+    create_curl_string, get_folders, convert_cron_notation,
+    parse_date_and_time, generate_script, get_free_space_on_disk,
+    create_temp_folder, load_config, send_message, generate_cronjob,
+    ssh_connection, ssh_command, write_cronjob_file, get_channel,
+    get_disk_usage_for_folder
 )
 
 app = Flask(__name__)
@@ -29,13 +30,16 @@ scheduler.start()
 @app.route("/")
 def main_page():
     """
-    Summary : Main page with list of folders. User can add folder or remove folder from list of folders selected for backup. User can also choose a date and time for backup for cronjob.
+    Summary : Main page with list of folders. User can add folder or remove
+    folder from list of folders selected for backup. User can also choose a
+    date and time for backup for cronjob.
     Method : GET
     Parameters : None
     route : /
 
     """
-    return render_template('index.html', folders=get_folders(), app_title=os.environ.get("APP_TITLE"))
+    return render_template('index.html', folders=get_folders(),
+                           app_title=os.environ.get("APP_TITLE"))
 
 
 @app.route("/add", methods=['GET'])
@@ -112,9 +116,13 @@ def generate():
     # ternary condition
     started = True if test_startup().status_code == 200 else False
 
-    return render_template('gen_script.html',  app_title=os.environ.get("APP_TITLE"), script=script, cron_data=cron_data, cron_notation=cron_notation, started=started)
+    return render_template('gen_script.html',
+                           app_title=os.environ.get("APP_TITLE"),
+                           script=script, cron_data=cron_data,
+                           cron_notation=cron_notation, started=started)
 
-@app.route("/get_space", methods=['GET'])
+
+@app.route("/get_space", methods=['GET'])  # type: ignore
 def get_space():
     folder = request.args.get('folder')
     try:
@@ -124,22 +132,22 @@ def get_space():
     except ErrorInCommandOutput as e:
         return Response(f"{messages['Error_while_checking_free_space_on_disk']} {e}", status=500)
     except Exception as e:
-        return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)
+        return Response(f"{messages['Something_went_wrong_while_checking_free_space_on_disk']} : {e}", status=500)  # noqa: E501
 
     try:
         disk_usage = get_disk_usage_for_folder(folder)
     except SSHException as e:
-        return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)
+        return Response(f"Error while checking disk usage for folders to backup : {e}", status=500)  # noqa: E501
     except ErrorInCommandOutput as e:
-        return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)
+        return Response(f"Error in command while checking disk usage for folders to backup: {e}", status=500)  # noqa: E501
     except Exception as e:
-        return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)
+        return Response(f"Something went wrong while checking disk usage for folders to backup: {e}", status=500)  # noqa: E501
 
     try:
         free_space = int(free_space)
         disk_usage = int(disk_usage)
     except Exception as e:
-        return Response(f"Error while converting free space and disk usage to int : {e}", status=500)
+        return Response(f"Error while converting free space and disk usage to int : {e}", status=500)  # noqa: E501
 
     try:
         if free_space >= disk_usage:
@@ -478,14 +486,15 @@ def test_startup():
         ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
             "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
         ssh_command(
-            ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} {os.environ.get('IP_NAS')} || echo 'error' >&2")
+            ssh, f"ping -c {os.environ.get('NUMBER_OF_PING_BEFORE')} \
+            {os.environ.get('IP_NAS')} || echo 'error' >&2")
     except ErrorInCommandOutput as e:
         send_message(messages['nas_is_not_started'])
-        return Response(f"{messages['nas_is_not_started']} : Error => {e}", status=500)
+        return Response(f"{messages['nas_is_not_started']} : Error => {e}", status=500)  # noqa: E501
     except SSHException:
         send_message(
             messages['can_connect_to_raspberry_while_checking_nas_state'])
-        return Response(messages['can_connect_to_raspberry_while_checking_nas_state'], status=500)
+        return Response(messages['can_connect_to_raspberry_while_checking_nas_state'], status=500)  # noqa: E501
     finally:
         ssh.close()
 
@@ -507,7 +516,7 @@ def send_telegram_message():
 
     TOKEN = get_channel(canal)
 
-    url = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/sendMessage?chat_id={os.environ.get('CHAT_ID')}&text={message}"
+    url = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/sendMessage?chat_id={os.environ.get('CHAT_ID')}&text={message}"  # noqa: E501
 
     response = requests.get(url).json()
     if response['ok']:
@@ -529,13 +538,13 @@ def shutdown_nas_button():
         ssh = ssh_connection(os.environ.get("IP_NAS"), username=os.environ.get(
             "USERNAME_NAS"), password=os.environ.get("PASSWORD_NAS"))
         ssh_command(ssh, "halt")
-    except ErrorInCommandOutput as e:
+    except ErrorInCommandOutput:
         send_message(messages['error_while_shutting_down_nas'])
         return Response(messages['error_while_shutting_down_nas'], status=500)
     except SSHException:
         send_message(
             messages['can_connect_to_raspberry_while_shutting_down_nas'])
-        return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
+        return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)  # noqa: E501
     finally:
         ssh.close()
 
@@ -558,11 +567,11 @@ def shutdown_nas_api():
         ssh_command(ssh, "halt")
     except ErrorInCommandOutput as e:
         send_message(f"{messages['error_while_shutting_down_nas']}: {e}")
-        return Response(f"{messages['error_while_shutting_down_nas']}: {e}", status=500)
+        return Response(f"{messages['error_while_shutting_down_nas']}: {e}", status=500)  # noqa: E501
     except SSHException:
         send_message(
             messages['can_connect_to_raspberry_while_shutting_down_nas'])
-        return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)
+        return Response(messages['can_connect_to_raspberry_while_shutting_down_nas'], status=500)  # noqa: E501
 
     ssh.close()
 
@@ -572,7 +581,7 @@ def shutdown_nas_api():
 
 @app.route("/start_chatbot", methods=['GET'])
 def start_chatbot():
-    scheduler.add_job(run_bot, 'interval', seconds=int(os.environ.get("TELEGRAM_REFRESH_TIME")), id='run_bot', max_instances=4)
+    scheduler.add_job(run_bot, 'interval', seconds=int(os.environ.get("TELEGRAM_REFRESH_TIME")), id='run_bot', max_instances=4)   # type: ignore # noqa: E501
     send_message(messages['chatbot_started'], canal="chatbot")
     return redirect(url_for('main_page'), code=302)
 
