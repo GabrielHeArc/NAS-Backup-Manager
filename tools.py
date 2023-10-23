@@ -205,7 +205,7 @@ def generate_script(folders, name_folder_backup):
 
     script += f"mkdir -p \"/mnt/USB/USB1_c1/{name_folder_backup}\" && "
     for folder in folders:
-        script += f"curl -sSf 192.168.0.236:5000/get_space?folder={folder} && "
+        script += f"curl -sSf {os.environ.get('IP_RASPBERRY')}/get_space?folder={folder} && "
         script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
         script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{name_folder_backup}\" "
