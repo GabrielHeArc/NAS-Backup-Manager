@@ -8,7 +8,7 @@ import os
 from dotenv import load_dotenv, find_dotenv
 import requests
 from apscheduler.schedulers.background import BackgroundScheduler
-from chatbot import run_bot
+from chatbot import run_bot, response_message
 from cli import chatbot_cli
 from tools import (
     create_curl_string, get_folders, convert_cron_notation,
@@ -584,6 +584,16 @@ def stop_chatbot():
     scheduler.remove_job('run_bot')
     send_message(messages['chatbot_stopped'], canal="chatbot")
     return redirect(url_for('main_page'), code=302)
+
+
+
+@app.route("/new_message", methods=['GET'])
+def new_message():
+    message = request.args.get('message')
+    response_message(message)
+    print(message)
+    return Response(status=200)
+
 
 
 if __name__ == '__main__':

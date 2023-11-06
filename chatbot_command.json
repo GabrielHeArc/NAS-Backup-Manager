@@ -1,13 +1,13 @@
 [
     {
-        "name": "send key",
+        "name": "send_key",
         "command": "send key",
         "action": "/send_key",
         "message": "Send key command sent",
         "channel": "chatbot"
     },
     {
-        "name": "start nas",
+        "name": "start",
         "command": "start",
         "action": "/start_nas",
         "message": "Start NAS command sent",

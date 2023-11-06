@@ -13,7 +13,7 @@ headers = {
 
 def run_bot():
     """Run chat bot."""
-    send_message("Chatbot running", canal="chatbot")
+    # send_message("Chatbot running", canal="chatbot")
     if get_message():
         response_message(get_message())
     # print("Running chat bot...")  # DEBUG
@@ -37,7 +37,7 @@ def read_update_id():
 
 
 def response_message(message):
-    write_update_id(read_update_id()+1)
+    # write_update_id(read_update_id()+1)
     with open('chatbot_command.json', 'r') as file:
         data = json.load(file)
 
