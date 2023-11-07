@@ -315,7 +315,7 @@ def backup_pi():
 
 
 @app.route("/open_port", methods=['GET'])
-def backup_pi_api():
+def open_port():
     """
     Summary : Start backup of raspberry pi
     Method : GET
