@@ -32,13 +32,13 @@ def define_payload(update_id=0, limit=-1, timeout=0):
 
 
 def read_update_id():
-    with open("update_id.txt", "r") as file:
+    with open(f"{os.environ.get('PATH_TO_FOLDER')}/update_id.txt", "r") as file:
         return int(file.read())
 
 
 def response_message(message):
     # write_update_id(read_update_id()+1)
-    with open('chatbot_command.json', 'r') as file:
+    with open(f"{os.environ.get('PATH_TO_FOLDER')}/chatbot_command.json", 'r') as file:
         data = json.load(file)
 
     for obj in data:
@@ -67,5 +67,5 @@ def get_message():
 
 
 def write_update_id(update_id):
-    with open("update_id.txt", "w") as file:
+    with open(f"{os.environ.get('PATH_TO_FOLDER')}/update_id.txt", "w") as file:
         file.write(str(update_id))
