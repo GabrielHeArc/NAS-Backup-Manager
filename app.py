@@ -330,12 +330,12 @@ def open_port():
         print(stdout)
     except SSHException as e:
         send_message(
-            f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}")
-        return Response(f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}", status=500)
+            f"{messages['raspberry_not_reachable_while_opening_port']} : {e}")
+        return Response(f"{messages['raspberry_not_reachable_while_opening_port']} : {e}", status=500)
     except ErrorInCommandOutput as e:
         send_message(
-            f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}")
-        return Response(f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}", status=500)
+            f"{messages['error_in_command_while_opening_port']} : {e}")
+        return Response(f"{messages['error_in_command_while_opening_port']} : {e}", status=500)
 
     send_message(messages['opening_port'])
     return Response(f"{messages['opening_port']}", status=200)
