@@ -312,6 +312,34 @@ def backup_pi():
     return redirect(url_for('main_page'), code=302)
 
 
+
+
+@app.route("/open_port", methods=['GET'])
+def backup_pi_api():
+    """
+    Summary : Start backup of raspberry pi
+    Method : GET
+    Parameters : None
+    route : /open_port
+
+    """
+    try:
+        ssh = ssh_connection(os.environ.get("IP_RASPBERRY"), username=os.environ.get(
+            "USERNAME_RASPBERRY"), password=os.environ.get("PASSWORD_RASPBERRY"))
+        stdout = ssh_command(ssh, os.environ.get("PATH_TO_SCRIPT_PORT_FORWARDING"))
+        print(stdout)
+    except SSHException as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}", status=500)
+    except ErrorInCommandOutput as e:
+        send_message(
+            f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}")
+        return Response(f"{messages['raspberry_cant_connect_to_nas_while_opening_port']} : {e}", status=500)
+
+    send_message(messages['opening_port'])
+    return Response(f"{messages['opening_port']}", status=200)
+
 @app.route("/run_script", methods=['POST'])
 def run_script():
     """

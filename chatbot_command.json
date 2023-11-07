@@ -1,20 +1,20 @@
 [
     {
-        "name": "send_key",
-        "command": "send key",
+        "name": "send key",
+        "command": "send_key",
         "action": "/send_key",
         "message": "Send key command sent",
         "channel": "chatbot"
     },
     {
-        "name": "start",
+        "name": "start NAS",
         "command": "start",
         "action": "/start_nas",
         "message": "Start NAS command sent",
         "channel": "chatbot"
     },
     {
-        "name": "stop",
+        "name": "stop NAS",
         "command": "stop",
         "action": "/shutdown_nas",
         "message": "Stop NAS command sent",
@@ -25,6 +25,13 @@
         "command": "backup",
         "action": "backup_pi",
         "message": "Backup command sent",
+        "channel": "chatbot"
+    },
+    {
+        "name": "open_port",
+        "command": "open_port",
+        "action": "open_port",
+        "message": "Test bot",
         "channel": "chatbot"
     },
     {

@@ -42,7 +42,7 @@ def response_message(message):
         data = json.load(file)
 
     for obj in data:
-        if obj.get("name") == message.lower():
+        if obj.get("command") == message.lower():
             requests.get(
                 f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
             send_message(obj.get("message"), obj.get("channel"))
