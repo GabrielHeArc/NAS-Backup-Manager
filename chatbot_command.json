@@ -31,7 +31,7 @@
         "name": "open_port",
         "command": "open_port",
         "action": "open_port",
-        "message": "Test bot",
+        "message": "Open Port command sent",
         "channel": "chatbot"
     },
     {
