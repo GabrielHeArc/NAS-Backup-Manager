@@ -533,9 +533,9 @@ def send_telegram_message():
 
     """
     message = request.args.get('message')
-    canal = request.args.get('canal', default="rpi-notifier")
+    channel = request.args.get('channel', default="nbm_manager")
 
-    TOKEN = get_channel(canal)
+    TOKEN = get_channel(channel)
 
     url = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/sendMessage?chat_id={os.environ.get('CHAT_ID')}&text={message}"
 

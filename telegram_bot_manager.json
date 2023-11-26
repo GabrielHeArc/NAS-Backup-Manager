@@ -1,4 +1,5 @@
 {
     "rpi-notifier": "TOKEN_RPI_NOTIFIER_BOT",
-    "chatbot": "TOKEN_NBM_CHAT_BOT"
+    "chatbot": "TOKEN_NBM_CHAT_BOT",
+    "nbm_manager": "TOKEN_NBM_MANAGER_BOT"
 }
