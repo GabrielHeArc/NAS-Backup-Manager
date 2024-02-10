@@ -13,7 +13,7 @@ headers = {
 
 def run_bot():
     """Run chat bot."""
-    # send_message("Chatbot running", canal="chatbot")
+    # send_message("Chatbot running", channel="chatbot")
     if get_message():
         response_message(get_message())
     # print("Running chat bot...")  # DEBUG

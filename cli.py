@@ -10,7 +10,7 @@ def start():
     chatbot_started = "chatbot_started"
     """Start chat bot."""
     requests.get(f"http://{os.environ.get('IP_HOST')}/start_chatbot")
-    send_message(load_config()[chatbot_started], canal="chatbot")
+    send_message(load_config()[chatbot_started], channel="chatbot")
     print("STARTING CHAT BOT...")
 
 
@@ -19,5 +19,5 @@ def stop():
     chatbot_stopped = "chatbot_stopped"
     """Stop chat bot."""
     requests.get(f"http://{os.environ.get('IP_HOST')}/stop_chatbot")
-    send_message(load_config()[chatbot_stopped], canal="chatbot")
+    send_message(load_config()[chatbot_stopped], channel="chatbot")
     print("STOPPING CHAT BOT...")

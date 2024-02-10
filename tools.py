@@ -62,14 +62,14 @@ def write_cronjob_file(file):
             f.write(line)
 
 
-def send_message(message, canal="rpi-notifier"):
+def send_message(message, channel="rpi-notifier"):
     """
     Summary : Send message to telegram
     :param message: message to send
     :return: True if message is sent, False if not
     """
     url = f"http://{os.environ.get('IP_HOST')}/send_telegram_message"
-    params = {"message": message, "canal": canal}
+    params = {"message": message, "channel": channel}
     encoded_params = urllib.parse.urlencode(params)
     encoded_url = url + '?' + encoded_params
     response = requests.get(encoded_url)  # this sends the message
