@@ -49,7 +49,7 @@ def response_message(message):
             break
         if message.lower() == "help":
             for obj in data:
-                send_message(obj.get("name"), "chatbot")
+                send_message(f"{obj.get('name')} : {obj.get('command')}", "chatbot")
             break
 
 
