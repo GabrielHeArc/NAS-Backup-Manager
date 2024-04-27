@@ -3,6 +3,7 @@ from flask import Flask, Response, render_template, redirect, url_for, request
 from paramiko import SSHException
 from scp import SCPClient
 from CustomException import ErrorInCommandOutput
+from paramiko.ssh_exception import NoValidConnectionsError
 import os
 from dotenv import load_dotenv, find_dotenv
 import requests
@@ -700,6 +701,9 @@ def shutdown_nas_button():
         ssh_command(ssh, "halt")
         message = messages["shutdown_command_sent_to_raspberry"]
         status = 200
+    except NoValidConnectionsError:
+        message = messages["can_not_connect_to_nas"]
+        status = 500
     except ErrorInCommandOutput:
         message = messages["error_while_shutting_down_nas"]
         status = 500
@@ -729,19 +733,23 @@ def shutdown_nas_api():
             password=os.environ.get("PASSWORD_NAS"),
         )
         ssh_command(ssh, "halt")
+        message = messages["shutdown_command_sent_to_raspberry"]
+        status = 200
+    except NoValidConnectionsError:
+        message = messages["can_not_connect_to_nas"]
+        status = 500
     except ErrorInCommandOutput as e:
-        send_message(f"{messages['error_while_shutting_down_nas']}: {e}")
-        return Response(f"{messages['error_while_shutting_down_nas']}: {e}", status=500)
+        message = f"{messages['error_while_shutting_down_nas']}: {e}"
+        status = 500
     except SSHException:
-        send_message(messages["can_connect_to_raspberry_while_shutting_down_nas"])
-        return Response(
-            messages["can_connect_to_raspberry_while_shutting_down_nas"], status=500
-        )
+        message = messages["can_connect_to_raspberry_while_shutting_down_nas"]
+        status = 500
 
-    ssh.close()
+    finally:
+        send_message(message)
+        ssh.close()
 
-    send_message(messages["shutdown_command_sent_to_raspberry"])
-    return Response(messages["shutdown_command_sent_to_raspberry"], status=200)
+    return Response(message, status=status)
 
 
 @app.route("/start_chatbot", methods=["GET"])
