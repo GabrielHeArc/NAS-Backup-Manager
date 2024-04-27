@@ -7,7 +7,7 @@ from tools import send_message, get_channel
 headers = {
     "accept": "application/json",
     "User-Agent": "Telegram Bot SDK - (https://github.com/irazasyed/telegram-bot-sdk)",
-    "content-type": "application/json"
+    "content-type": "application/json",
 }
 
 
@@ -24,11 +24,7 @@ def post_request(url, payload, headers):
 
 
 def define_payload(update_id=0, limit=-1, timeout=0):
-    return {
-        "offset": update_id,
-        "limit": limit,
-        "timeout": timeout
-    }
+    return {"offset": update_id, "limit": limit, "timeout": timeout}
 
 
 def read_update_id():
@@ -38,13 +34,12 @@ def read_update_id():
 
 def response_message(message):
     # write_update_id(read_update_id()+1)
-    with open(f"{os.environ.get('PATH_TO_FOLDER')}/chatbot_command.json", 'r') as file:
+    with open(f"{os.environ.get('PATH_TO_FOLDER')}/chatbot_command.json", "r") as file:
         data = json.load(file)
 
     for obj in data:
         if obj.get("command") == message.lower():
-            requests.get(
-                f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
+            requests.get(f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
             send_message(obj.get("message"), obj.get("channel"))
             break
         if message.lower() == "help":
@@ -56,8 +51,9 @@ def response_message(message):
 def get_message():
     TOKEN = get_channel("chatbot")
     url_update = f"https://api.telegram.org/bot{os.environ.get(TOKEN)}/getUpdates"
-    response = requests.post(url_update, json=define_payload(
-        read_update_id(), None, None), headers=headers)
+    response = requests.post(
+        url_update, json=define_payload(read_update_id(), None, None), headers=headers
+    )
     json_response = json.loads(response.text)
 
     if not json_response["result"]:

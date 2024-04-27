@@ -5,6 +5,7 @@ from tools import send_message, load_config
 
 chatbot_cli = AppGroup("chatbot", help="Chatbot CLI group.")
 
+
 @chatbot_cli.command("start")
 def start():
     chatbot_started = "chatbot_started"

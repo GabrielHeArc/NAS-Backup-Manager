@@ -16,8 +16,8 @@ def load_config():
 
     """
     config = ConfigParser()
-    config.read('config.ini')
-    return dict(config['messages'])
+    config.read("config.ini")
+    return dict(config["messages"])
 
 
 def ssh_connection(ip, username, password):
@@ -45,7 +45,7 @@ def ssh_command(ssh, command):
     """
     _, ssh_stdout, ssh_stderr = ssh.exec_command(command)
     stdout = ssh_stdout.readlines()
-    stderr = ssh_stderr.read().decode('utf-8')
+    stderr = ssh_stderr.read().decode("utf-8")
     if stderr != "":
         raise ErrorInCommandOutput(stderr)
     return stdout
@@ -57,7 +57,7 @@ def write_cronjob_file(file):
     :param file: cronjob file
     return: None
     """
-    with open(os.environ.get('NAME_FILE_CRONJOB'), "w") as f:  # type: ignore
+    with open(os.environ.get("NAME_FILE_CRONJOB"), "w") as f:  # type: ignore
         for line in file:
             f.write(line)
 
@@ -71,7 +71,7 @@ def send_message(message, channel="rpi-notifier"):
     url = f"http://{os.environ.get('IP_HOST')}/send_telegram_message"
     params = {"message": message, "channel": channel}
     encoded_params = urllib.parse.urlencode(params)
-    encoded_url = url + '?' + encoded_params
+    encoded_url = url + "?" + encoded_params
     response = requests.get(encoded_url)  # this sends the message
     return True if response.status_code == 200 else False
 
@@ -122,7 +122,8 @@ def parse_date_and_time(date_and_time):
     full_date = date + " " + time
     date_format_input = datetime.datetime.strptime(full_date, "%Y-%m-%d %H:%M")
     date_format_output = datetime.datetime.strftime(
-        date_format_input, "%d of %b %Y at %H:%M")
+        date_format_input, "%d of %b %Y at %H:%M"
+    )
     return date_format_output, full_date
 
 
@@ -140,7 +141,7 @@ def create_curl_string(endpoint, message=""):
         return url
     params = {"message": message}
     encoded_params = urllib.parse.urlencode(params)
-    encoded_url = url + '?' + encoded_params
+    encoded_url = url + "?" + encoded_params
     return encoded_url
 
 
@@ -155,8 +156,6 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
     """
     backup_start_in_one_minute = "backup_start_in_one_minute"
     backup_process_started = "backup_process_started"
-    nas_failed_to_start = "nas_failed_to_start"
-    nas_failed_to_start_stopping_process = "nas_failed_to_start_stopping_process"
     nas_failed_to_start_backup_aborted = "nas_failed_to_start_backup_aborted"
 
     """
@@ -171,19 +170,18 @@ def generate_cronjob(cron_notation, sleep_1, sleep_2):
     """
 
     cronjob = ""
-    cronjob += F"{cron_notation} "
-    cronjob += F" curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_process_started])} "
-    cronjob += F"&& curl -sSf {create_curl_string('test_startup')} "
+    cronjob += f"{cron_notation} "
+    cronjob += f" curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_process_started])} "
+    cronjob += f"&& curl -sSf {create_curl_string('test_startup')} "
     # WARNING This line and line below are in same instruction with parenthesis
-    cronjob += F"|| (curl -sSf {create_curl_string('start_nas')}; sleep {os.environ.get('TIME_AFTER_START_UP')}; curl -sSf {create_curl_string('test_startup')} "
-    cronjob += F"|| (curl -sSf {create_curl_string('send_telegram_message', load_config()[nas_failed_to_start_backup_aborted])};exit 1)) "
-    cronjob += F"&& sleep {sleep_1} "
+    cronjob += f"|| (curl -sSf {create_curl_string('start_nas')}; sleep {os.environ.get('TIME_AFTER_START_UP')}; curl -sSf {create_curl_string('test_startup')} "
+    cronjob += f"|| (curl -sSf {create_curl_string('send_telegram_message', load_config()[nas_failed_to_start_backup_aborted])};exit 1)) "
+    cronjob += f"&& sleep {sleep_1} "
     cronjob += f"&& curl -sSf {create_curl_string('send_key')} "
-    cronjob += F"&& curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_start_in_one_minute])} "
-    cronjob += F"&& sleep {sleep_2} "
-    # TODO REFACTOR LINE BELOW
-    cronjob += F"&& ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh"
-    cronjob += F"\n"
+    cronjob += f"&& curl -sSf {create_curl_string('send_telegram_message', load_config()[backup_start_in_one_minute])} "
+    cronjob += f"&& sleep {sleep_2} "
+    cronjob += f"&& ssh {os.environ.get('USERNAME_NAS')}@{os.environ.get('IP_NAS')} < ~/{os.environ.get('NAME_FOLDER')}/script.sh"  # TODO REFACTOR THIS LINE
+    cronjob += "\n"
     return cronjob
 
 
@@ -203,20 +201,20 @@ def generate_script(folders, name_folder_backup):
     unknown_error = "unknown_error"
     backup_completed = "backup_completed"
 
-    script += f"mkdir -p \"/mnt/USB/USB1_c1/{name_folder_backup}\" && "
+    script += f'mkdir -p "/mnt/USB/USB1_c1/{name_folder_backup}" && '
     for folder in folders:
         # script += f"curl -sSf {os.environ.get('IP_RASPBERRY')}/get_space?folder={folder} && "
-        script += f"echo \"{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
+        script += f'echo "{load_config()[start_backup_for_folder]} {folder.strip()} at $(date +%H:%M)" >> "/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt" '
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[start_backup_for_folder]} {folder.strip()}')} "
-        script += f"&& cp -r \"/mnt/HD/HD_a2/{folder.strip()}\" \"/mnt/USB/USB1_c1/{name_folder_backup}\" "
+        script += f'&& cp -r "/mnt/HD/HD_a2/{folder.strip()}" "/mnt/USB/USB1_c1/{name_folder_backup}" '
         script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} "
-        script += f"&& echo \"{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)\" >> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
+        script += f'&& echo "{load_config()[end_backup_for_folder]} {folder.strip()} at $(date +%H:%M)" >> "/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt" '
         script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[end_backup_for_folder]} {folder.strip()}')} "
         script += f"|| curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[error_while_backing_up_folder]} {folder.strip()}')} && "
 
-    script += f"echo \"{load_config()[backup_completed]}\">> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" "
+    script += f'echo "{load_config()[backup_completed]}">> "/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt" '
     script += f"&& curl -sSf {create_curl_string('send_telegram_message', f'{load_config()[backup_completed]}')} "
-    script += f"|| echo \"{load_config()[unknown_error]}\">> \"/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt\" & "
+    script += f'|| echo "{load_config()[unknown_error]}">> "/mnt/USB/USB1_c1/{name_folder_backup}/backup_history.txt" & '
 
     return script
 
@@ -228,8 +226,11 @@ def get_free_space_on_disk():
 
     """
     try:
-        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
-            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
+        ssh = ssh_connection(
+            os.environ.get("IP_NAS"),
+            os.environ.get("USERNAME_NAS"),
+            os.environ.get("PASSWORD_NAS"),
+        )
         stdout = ssh_command(ssh, "df /mnt/USB/USB1_c1")
         free_space = stdout[1].split(" ")[-5]
         return free_space
@@ -247,8 +248,11 @@ def get_disk_usage_for_folder_list(folder_list):
 
     """
     try:
-        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
-            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
+        ssh = ssh_connection(
+            os.environ.get("IP_NAS"),
+            os.environ.get("USERNAME_NAS"),
+            os.environ.get("PASSWORD_NAS"),
+        )
         disk_usage_dict = {}
         for folder in folder_list:
             stdout = ssh_command(ssh, f"du -s /mnt/HD/HD_a2/{folder.strip()}")
@@ -275,8 +279,11 @@ def get_disk_usage_for_folder(folder):
 
     """
     try:
-        ssh = ssh_connection(os.environ.get("IP_NAS"), os.environ.get(
-            "USERNAME_NAS"), os.environ.get("PASSWORD_NAS"))
+        ssh = ssh_connection(
+            os.environ.get("IP_NAS"),
+            os.environ.get("USERNAME_NAS"),
+            os.environ.get("PASSWORD_NAS"),
+        )
 
         stdout = ssh_command(ssh, f"du -s /mnt/HD/HD_a2/{folder.strip()}")
         size = stdout[0].split("\t")[0]
@@ -299,10 +306,11 @@ def create_temp_folder():
     try:
         with SSHClient() as ssh:
             ssh.set_missing_host_key_policy(AutoAddPolicy())
-            ssh.connect(os.environ.get("IP_RASPBERRY"),  # type: ignore
-                        username=os.environ.get(
-                "USERNAME_RASPBERRY"),
-                        password=os.environ.get("PASSWORD_RASPBERRY"))
+            ssh.connect(
+                os.environ.get("IP_RASPBERRY"),  # type: ignore
+                username=os.environ.get("USERNAME_RASPBERRY"),
+                password=os.environ.get("PASSWORD_RASPBERRY"),
+            )
             ssh.exec_command(f"mkdir ~/{os.environ.get('NAME_FOLDER')}")
     except Exception:
         raise Exception("Can't connect to raspberry pi")
@@ -313,6 +321,8 @@ def get_channel(channel_name="rpi-notifier"):
     Summary : Read json file
     :return: dict => with all data from json file
     """
-    with open(f"{os.environ.get('PATH_TO_FOLDER')}/telegram_bot_manager.json", "r") as f:
+    with open(
+        f"{os.environ.get('PATH_TO_FOLDER')}/telegram_bot_manager.json", "r"
+    ) as f:
         data = json.load(f)
     return data[channel_name]
