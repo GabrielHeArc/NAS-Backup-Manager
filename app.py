@@ -772,24 +772,24 @@ def new_message():
     return Response(status=200)
 
 
-@app.route("/cancel_stop", methods=["GET"])
-def cancel_stop():
-    parameter = request.args.get("cancel")
+@app.route("/cancel_stop/<cancel>", methods=["GET"])
+def cancel_stop(cancel: str):
     with open("cancel_stop.txt", "w") as f:
-        f.write(parameter)
-    return Response(status=200)
+        f.write(cancel)
+
+    return redirect(url_for("main_page"), code=302)
 
 
 @app.route("/conditional_shutdown", methods=["GET"])
 def conditional_shutdown():
     with open("cancel_stop.txt", "r") as f:
         cancel = f.read()
-        print(cancel)
     if cancel == "True":
-        shutdown_nas_api()
         with open("cancel_stop.txt", "w") as f:
             f.write("False")
-    return Response(status=200)
+        return redirect(url_for("shutdown_nas_api"), code=302)
+    else:
+        return redirect(url_for("main_page"), code=302)
 
 
 if __name__ == "__main__":
