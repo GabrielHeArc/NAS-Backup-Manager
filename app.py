@@ -698,19 +698,19 @@ def shutdown_nas_button():
             password=os.environ.get("PASSWORD_NAS"),
         )
         ssh_command(ssh, "halt")
+        message = messages["shutdown_command_sent_to_raspberry"]
+        status = 200
     except ErrorInCommandOutput:
-        send_message(messages["error_while_shutting_down_nas"])
-        return Response(messages["error_while_shutting_down_nas"], status=500)
+        message = messages["error_while_shutting_down_nas"]
+        status = 500
     except SSHException:
-        send_message(messages["can_connect_to_raspberry_while_shutting_down_nas"])
-        return Response(
-            messages["can_connect_to_raspberry_while_shutting_down_nas"], status=500
-        )
+        message = messages["can_connect_to_raspberry_while_shutting_down_nas"]
+        status = 500
     finally:
+        send_message(message)
         ssh.close()
 
-    send_message(messages["shutdown_command_sent_to_raspberry"])
-    return Response(messages["shutdown_command_sent_to_raspberry"], status=200)
+    return Response(message, status=status)
 
 
 @app.route("/shutdown_nas", methods=["GET"])
