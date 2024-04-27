@@ -35,6 +35,13 @@
         "channel": "chatbot"
     },
     {
+        "name": "cancel stop",
+        "command": "cancel stop",
+        "action": "cancel_stop",
+        "message": "Cancel stop command sent",
+        "channel": "chatbot"
+    },
+    {
         "name": "test",
         "command": "test",
         "action": "",
