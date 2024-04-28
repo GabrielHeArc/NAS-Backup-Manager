@@ -37,6 +37,7 @@ def response_message(message):
         data = json.load(file)
 
     for obj in data:
+        print(obj.get("command"))
         if obj.get("command") == message[0].lower():
             if obj.get("parameter"):
                 print(obj.get("parameter"))
