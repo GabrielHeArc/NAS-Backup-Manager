@@ -3,6 +3,7 @@
         "name": "send key",
         "command": "send_key",
         "action": "/send_key",
+        "parameter": false,
         "message": "Send key command sent",
         "channel": "chatbot"
     },
@@ -10,6 +11,7 @@
         "name": "start NAS",
         "command": "start",
         "action": "/start_nas",
+        "parameter": false,
         "message": "Start NAS command sent",
         "channel": "chatbot"
     },
@@ -17,6 +19,7 @@
         "name": "stop NAS",
         "command": "stop",
         "action": "/shutdown_nas",
+        "parameter": false,
         "message": "Stop NAS command sent",
         "channel": "chatbot"
     },
@@ -24,6 +27,7 @@
         "name": "backup",
         "command": "backup",
         "action": "backup_pi",
+        "parameter": false,
         "message": "Backup command sent",
         "channel": "chatbot"
     },
@@ -31,19 +35,22 @@
         "name": "open_port",
         "command": "open_port",
         "action": "open_port",
+        "parameter": false,
         "message": "Open Port command sent",
         "channel": "chatbot"
     },
     {
         "name": "cancel stop",
-        "command": "cancel stop",
+        "command": "cancel_stop",
         "action": "cancel_stop",
+        "parameter": true,
         "message": "Cancel stop command sent",
         "channel": "chatbot"
     },
     {
         "name": "test",
         "command": "test",
+        "parameter": false,
         "action": "",
         "message": "Test bot",
         "channel": "chatbot"
