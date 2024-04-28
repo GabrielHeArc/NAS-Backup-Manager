@@ -792,11 +792,11 @@ def cancel_stop(cancel: str):
 def conditional_shutdown():
     with open("cancel_stop.txt", "r") as f:
         cancel = f.read()
-    if cancel == "True":
-        with open("cancel_stop.txt", "w") as f:
-            f.write("False")
+    if cancel == "False":
         return redirect(url_for("shutdown_nas_api"), code=302)
     else:
+        with open("cancel_stop.txt", "w") as f:
+            f.write("False")
         return redirect(url_for("main_page"), code=302)
 
 
