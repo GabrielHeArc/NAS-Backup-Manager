@@ -33,22 +33,28 @@ def read_update_id():
 
 
 def response_message(message):
+    # split by word
+    message = message.split(" ")
+    command = str(message[0].lower())
+    parameter = str(message[1].lower()) if len(message) > 1 else None
+    print(f"message : {command}")
+    print(f"parameter : {parameter}")
+
     with open(f"{os.environ.get('PATH_TO_FOLDER')}/chatbot_command.json", "r") as file:
         data = json.load(file)
 
     for obj in data:
-        print(obj.get("command"))
-        if obj.get("command") == message[0].lower():
-            if obj.get("parameter"):
-                print(obj.get("parameter"))
+        if obj.get("command") == command:
+            if parameter:
+                print(parameter)
                 requests.get(
-                    f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}/{message[1].capitalize()}"
+                    f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}/{parameter.capitalize()}"
                 )
             else:
                 requests.get(f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}")
             send_message(obj.get("message"), obj.get("channel"))
             break
-        if message.lower() == "help":
+        if command == "help":
             for obj in data:
                 send_message(f"{obj.get('name')} : {obj.get('command')}", "chatbot")
             break
