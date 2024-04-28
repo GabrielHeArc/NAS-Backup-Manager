@@ -39,6 +39,7 @@ def response_message(message):
     for obj in data:
         if obj.get("command") == message[0].lower():
             if obj.get("parameter"):
+                print(obj.get("parameter"))
                 requests.get(
                     f"http://{os.environ.get('IP_HOST')}/{obj.get('action')}/{message[1].capitalize()}"
                 )
