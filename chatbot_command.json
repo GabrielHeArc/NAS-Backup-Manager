@@ -40,7 +40,7 @@
         "channel": "chatbot"
     },
     {
-        "name": "cancel stop",
+        "name": "cancel_stop",
         "command": "cancel_stop",
         "action": "cancel_stop",
         "parameter": 1,
