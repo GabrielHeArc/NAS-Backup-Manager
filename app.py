@@ -796,7 +796,7 @@ def conditional_shutdown():
         cancel = f.read()
     if cancel == "False":
         print("cancel is False, shutdown now")
-        return redirect(url_for("shutdown_nas", methods=["GET"]), code=302)
+        return redirect(url_for("shutdown_nas_api", methods=["GET"]), code=302)
     else:
         print("cancel is True, do not shutdown")
         with open("cancel_stop.txt", "w") as f:
