@@ -727,6 +727,7 @@ def shutdown_nas_api():
 
     """
     try:
+        print("Shutdown NAS")
         ssh = ssh_connection(
             os.environ.get("IP_NAS"),
             username=os.environ.get("USERNAME_NAS"),
@@ -746,6 +747,7 @@ def shutdown_nas_api():
         status = 500
 
     finally:
+        print("Confirm shutdown")
         send_message(message)
         ssh.close()
 
