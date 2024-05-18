@@ -316,7 +316,7 @@ def create_temp_folder():
         raise Exception("Can't connect to raspberry pi")
 
 
-def get_channel(channel_name="rpi-notifier"):
+def get_channel(default_channel_name="rpi-notifier"):
     """
     Summary : Read json file
     :return: dict => with all data from json file
@@ -325,4 +325,4 @@ def get_channel(channel_name="rpi-notifier"):
         f"{os.environ.get('PATH_TO_FOLDER')}/telegram_bot_manager.json", "r"
     ) as f:
         data = json.load(f)
-    return data[channel_name]
+    return data[default_channel_name]
