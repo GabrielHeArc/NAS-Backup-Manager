@@ -67,6 +67,8 @@ def get_message():
     response = requests.post(
         url_update, json=define_payload(read_update_id(), None, None), headers=headers
     )
+
+    send_message("Debug", "chatbot")
     json_response = json.loads(response.text)
 
     if not json_response["result"]:
