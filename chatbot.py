@@ -29,6 +29,7 @@ def define_payload(update_id=0, limit=-1, timeout=0):
 
 def read_update_id():
     with open(f"{os.environ.get('PATH_TO_FOLDER')}/update_id.txt", "r") as file:
+        send_message(f"Reading : {int(file.read())}", "chatbot")
         return int(file.read())
 
 
