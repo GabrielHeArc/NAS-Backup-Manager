@@ -614,9 +614,9 @@ def start_nas_button():
         send_message(messages["error_while_starting_nas"])
         return Response(messages["error_while_starting_nas"], status=500)
     except SSHException:
-        send_message(messages["can_connect_to_raspberry_while_starting_nas"])
+        send_message(messages["cant_connect_to_raspberry_while_starting_nas"])
         return Response(
-            messages["can_connect_to_raspberry_while_starting_nas"], status=500
+            messages["cant_connect_to_raspberry_while_starting_nas"], status=500
         )
     # finally:
     # ssh.close()
