@@ -618,8 +618,8 @@ def start_nas_button():
         return Response(
             messages["can_connect_to_raspberry_while_starting_nas"], status=500
         )
-    finally:
-        ssh.close()
+    # finally:
+    # ssh.close()
 
     send_message(messages["nas_is_started"])
 
