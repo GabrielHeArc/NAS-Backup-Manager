@@ -619,10 +619,8 @@ def start_nas_button():
         return Response(
             messages["cant_connect_to_raspberry_while_starting_nas"], status=500
         )
-    # finally:
-    # ssh.close()
 
-    send_message(messages["nas_is_started"])
+    send_message(messages["nas_is_starting"])
 
     return redirect(url_for("main_page"), code=302)
 
@@ -657,8 +655,8 @@ def test_startup():
     finally:
         ssh.close()
 
-    send_message(messages["nas_is_started"])
-    return Response(messages["nas_is_started"], status=200)
+    send_message(messages["nas_is_starting"])
+    return Response(messages["nas_is_starting"], status=200)
 
 
 @app.route("/send_telegram_message", methods=["GET"])
